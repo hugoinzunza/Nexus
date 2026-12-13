@@ -1,0 +1,59 @@
+{
+  "analitica_s": 37.365,
+  "bootstrap_hasta": 1781207100000,
+  "ciclos": [
+    {
+      "captura": true,
+      "igual": true,
+      "lotes": 8,
+      "motivo": null
+    },
+    {
+      "captura": false,
+      "igual": null,
+      "lotes": 0,
+      "motivo": null
+    },
+    {
+      "captura": false,
+      "igual": null,
+      "lotes": 0,
+      "motivo": null
+    }
+  ],
+  "commit": "5d100de553e5986cf3c3c616b7029d8e09b36286",
+  "donde": "replay",
+  "empirica_s": 7.364,
+  "exit_timeout_requerido_s": 112.096,
+  "host": "Mac-mini-de-Hugo.local",
+  "lote_max_s": 7.364,
+  "lotes_de_bootstrap": 140163,
+  "medido_en_ms": 1797199788831,
+  "mercados": [
+    "ADAUSDT",
+    "BNBUSDT",
+    "BTCUSDT",
+    "DOGEUSDT",
+    "ETHUSDT",
+    "SOLUSDT",
+    "XRPUSDT"
+  ],
+  "por_tramo_s": {
+    "_bajo_lock": 0.679,
+    "avanzar_lotes": 0.316,
+    "capturar": 0.067,
+    "envuelto": 0.002,
+    "replay": 7.364,
+    "salida": 0.197
+  },
+  "puntos": 280410,
+  "python": "3.9.6",
+  "salida_del_servicio": 0,
+  "sellado_max_s": 0.002,
+  "tiempos": {
+    "activacion_s": 9123.2,
+    "arranque_s": 5175.7,
+    "servicio_s": 10145.6
+  },
+  "velas_forward": 8
+}

@@ -80,6 +80,11 @@ MAX_TRANSITORIOS = 5
 # propósito — no tiene nada durable que cerrar, así que uno largo solo
 # retrasaría la salida del padre y comería el `ExitTimeOut`.
 CIERRE_COOPERATIVO_MS = 2_000
+# §20.6, punto 3: `ExitTimeOut` del plist. NO es un número elegido: es
+# `3 × max(analítica, empírica)` de `deploy/bot3-observador/
+# medicion_apagado.json` —112,1 s medidos a escala completa— redondeado hacia
+# ARRIBA. El gate 48bis falla si queda por debajo de una medición nueva.
+EXIT_TIMEOUT_S = 120
 
 # §20.4 — transporte. `CONNECT_TIMEOUT` y `READ_TIMEOUT` detectan antes el caso
 # común, pero NO acotan una petición: `READ_TIMEOUT` limita la inactividad
@@ -146,7 +151,8 @@ PARAMS = (
     "RAIZ", "SUBRUTA_ESTADO", "SUBRUTA_LIBRO", "ARCHIVO_LOCK",
     "ARCHIVO_LOCK_SUPERVISOR", "ARCHIVO_LOCK_ACREDITACION",
     "ARCHIVO_LOCK_ACTIVACION", "ARCHIVO_FALLO_CERRADO", "ARCHIVO_SUPERVISION",
-    "MAX_TRANSITORIOS", "CIERRE_COOPERATIVO_MS", "CONNECT_TIMEOUT_MS",
+    "MAX_TRANSITORIOS", "CIERRE_COOPERATIVO_MS", "EXIT_TIMEOUT_S",
+    "CONNECT_TIMEOUT_MS",
     "READ_TIMEOUT_MS", "REQUEST_DEADLINE_MS", "MAX_SOBRE",
     "CARPETA_ALMACENES", "CARPETA_STAGING", "ARCHIVO_COMPLETADO",
     "ARCHIVO_BLOQUEADO", "ARCHIVO_SILENCIO", "ARCHIVO_VERIFICACION",
