@@ -1,0 +1,38 @@
+… 0 / 901
+… 50 / 901
+… 100 / 901
+… 150 / 901
+… 200 / 901
+… 250 / 901
+… 300 / 901
+… 350 / 901
+… 400 / 901
+… 450 / 901
+… 500 / 901
+… 550 / 901
+… 600 / 901
+… 650 / 901
+… 700 / 901
+… 750 / 901
+… 800 / 901
+… 850 / 901
+… 900 / 901
+operaciones: 901 | sin velas: 0
+diario tal cual (toque = llenado)  n= 901 | ganadas 49.7% | bruto +0.106 | neto +0.003  IC95 [-0.088, +0.091]
+llenado si penetra >= 0 pb         n= 901 | ganadas 49.7% | bruto +0.106 | neto +0.003  IC95 [-0.088, +0.091]
+llenado si penetra >= 1 pb         n= 871 | ganadas 48.1% | bruto +0.061 | neto -0.042  IC95 [-0.132, +0.050]
+      no llenadas: 30 (3.3%) | de ellas ganadoras 29, perdedoras 1 | bruto medio que tenían +1.408
+llenado si penetra >= 2 pb  ← PRIMARIO n= 863 | ganadas 47.6% | bruto +0.048 | neto -0.055  IC95 [-0.146, +0.036]
+      no llenadas: 38 (4.2%) | de ellas ganadoras 37, perdedoras 1 | bruto medio que tenían +1.424
+llenado si penetra >= 5 pb         n= 847 | ganadas 46.8% | bruto +0.028 | neto -0.075  IC95 [-0.168, +0.016]
+      no llenadas: 54 (6.0%) | de ellas ganadoras 52, perdedoras 2 | bruto medio que tenían +1.319
+llenado si penetra >= 10 pb        n= 804 | ganadas 44.5% | bruto -0.035 | neto -0.139  IC95 [-0.231, -0.049]
+      no llenadas: 97 (10.8%) | de ellas ganadoras 90, perdedoras 7 | bruto medio que tenían +1.271
+
+--- diagnóstico por relación riesgo/beneficio, con el δ primario ---
+relación < 5 · toque               n= 222 | ganadas 51.4% | bruto +0.195 | neto +0.104  IC95 [-0.092, +0.289]
+relación < 5 · llenado >= 2 pb     n= 215 | ganadas 49.8% | bruto +0.152 | neto +0.059  IC95 [-0.135, +0.251]
+relación >= 5 · toque              n= 679 | ganadas 49.2% | bruto +0.077 | neto -0.029  IC95 [-0.126, +0.071]
+relación >= 5 · llenado >= 2 pb    n= 648 | ganadas 46.9% | bruto +0.013 | neto -0.093  IC95 [-0.193, +0.011]
+
+[exited with code 0]

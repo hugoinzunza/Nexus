@@ -51,6 +51,17 @@ Nada del diseño. Lo que sí se puede acotar es el **ritmo de auditoría** del
 bloque 4: entregarlo en dos mitades (daemon y wrapper primero; herramientas y
 plist después) para que cada ronda de Codex revise menos superficie.
 
+## Una advertencia que surgió el mismo día
+
+El estudio `research/fill_realism/RESULTADO_2026-12-13.md` mostró que, en el
+diario, más de la mitad de la ventaja bruta viene de operaciones en las que el
+precio apenas tocó el nivel de entrada. Bot3.v13 llena con la misma convención:
+`evaluar_fill` da por ejecutada la orden cuando el mínimo de la vela M15 toca el
+nivel (`l <= E`). El contrato está congelado y no se cambia, pero conviene que
+el acta de activación **declare de antemano** una sensibilidad por penetración
+calculada sobre el libro, para que la evaluación de la cohorte no se lea solo
+con llenado por toque.
+
 ## Lo que esta ruta no resuelve
 
 Bot3.v13 es una estrategia que nunca se midió hacia adelante. Terminar el
