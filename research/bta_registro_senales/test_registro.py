@@ -83,7 +83,7 @@ def test_leer_cajas_y_contexto():
     doc = {"pos": "a,l,100,200,45379.8,5632,10634;b,s,100,200,48077.7,5842,5904",
            "zonas": "z,50,150,45370,44833.7,Discount POI",
            "lineas": "k,t,90,160,46440,46440,Bos ;q,t,90,160,1,2,"}
-    c = R.leer_cajas(doc)
+    c = R.leer_cajas(R.leer_foto(doc)[R.BTC])
     assert (c["a"]["SL"], c["a"]["TP"]) == (44816.6, 46443.2)
     assert (c["b"]["SL"], c["b"]["TP"]) == (48661.9, 47487.3)
     ctx = R.contexto(c["a"], doc)
@@ -116,3 +116,38 @@ def test_clasificar_separa_lo_que_se_vio_antes_de_que_pasara():
     assert R.clasificar(vieja, foto, None, horas)["clase"] == "antigua_sin_toque"
     # …salvo que la foto anterior sea de entonces: apareció en ese intervalo
     assert R.clasificar(vieja, foto, 30 * H, horas)["clase"] == "pendiente"
+
+
+def test_cada_simbolo_usa_su_propio_tick():
+    doc = {"simbolos": {"BINANCE:ADAUSDT.P": {
+        "t_pagina_ms": 1, "pricescale": 10000, "minmov": 1,
+        "pos": "p,l,1,2,0.7004,279,426", "zonas": "", "lineas": ""}}}
+    c = R.leer_cajas(R.leer_foto(doc)["BINANCE:ADAUSDT.P"])["p"]
+    assert (c["E"], c["SL"], c["TP"]) == (0.7004, 0.6725, 0.743)
+    assert (c["stop"], c["tp"]) == (0.0279, 0.0426)
+
+
+def test_de_donde_salen_las_velas_de_cada_simbolo():
+    assert R.fuente("BINANCE:ETHUSDT.P") == {
+        "mercado": "futuros", "par": "ETHUSDT", "exacta": True}
+    assert R.fuente("BINANCE:1000PEPEUSDT.P")["par"] == "1000PEPEUSDT"
+    assert R.fuente("BINANCE:BTCUSDT") == {
+        "mercado": "spot", "par": "BTCUSDT", "exacta": True}
+    assert R.fuente("FOREXCOM:XAUUSD") == {
+        "mercado": "futuros", "par": "XAUUSDT", "exacta": False}
+    assert R.fuente("BITSTAMP:BTCUSD") is None
+    assert R.fuente("CRYPTOCAP:USDT.D") is None
+
+
+def test_un_dibujo_sin_puntos_es_una_caja_invalida():
+    parte = {"pricescale": 1000, "minmov": 1, "pos": "e,s,0,0,,400,1782"}
+    c = R.leer_cajas(parte)["e"]
+    assert c["E"] == 0 and R.clasificar(c, 1, None, [])["clase"] == "invalida"
+
+
+def test_el_libro_viejo_sin_simbolo_es_de_BTC():
+    ev = [{"ev": "primera_vista", "id": "x", "t_ms": 1, "caja": LARGO},
+          {"ev": "primera_vista", "id": "x", "t_ms": 2, "caja": CORTO,
+           "simbolo": "BINANCE:ETHUSDT.P"}]
+    e = R.estado(ev)
+    assert set(e) == {(R.BTC, "x"), ("BINANCE:ETHUSDT.P", "x")}

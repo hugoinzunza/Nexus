@@ -24,8 +24,13 @@ import urllib.request
 AQUI = os.path.dirname(os.path.abspath(__file__))
 LIBRO = os.path.join(AQUI, "registro.jsonl")
 EVALUACION = os.path.join(AQUI, "evaluacion.json")
-KLINES = "https://fapi.binance.com/fapi/v1/klines"
-SIMBOLO = "BTCUSDT"
+KLINES = {"futuros": "https://fapi.binance.com/fapi/v1/klines",
+          "spot": "https://api.binance.com/api/v3/klines"}
+# Símbolos sin velas propias en Binance, evaluados con el perpetuo más cercano.
+# El precio no es idéntico (base, y el perpetuo opera el fin de semana): todo
+# lo que salga de acá queda marcado `velas_aproximadas`.
+APROXIMADOS = {"FOREXCOM:XAUUSD": "XAUUSDT", "OANDA:XAUUSD": "XAUUSDT"}
+BTC = "BINANCE:BTCUSDT.P"          # el único símbolo de la primera foto
 
 # ---- criterios de evaluación: fijados ANTES de ver un solo resultado ------
 PEN_PB = 2                 # lectura estricta: penetrar la entrada ≥ 2 pb
@@ -42,12 +47,27 @@ CADUCIDAD_MS = 14 * 86400 * 1000
 
 
 # ================================ velas ====================================
-def velas(intervalo: str, desde_ms: int, hasta_ms: int):
+def fuente(simbolo: str):
+    """De dónde salen las velas de un símbolo de TradingView, o `None`.
+
+    `BINANCE:ETHUSDT.P` → perpetuo; `BINANCE:ETHUSDT` → spot. Lo que no tiene
+    velas en Binance (dominancias, índices, otras bolsas) se registra pero no
+    se clasifica ni se evalúa."""
+    if simbolo in APROXIMADOS:
+        return {"mercado": "futuros", "par": APROXIMADOS[simbolo], "exacta": False}
+    if simbolo.startswith("BINANCE:") and simbolo.endswith("USDT.P"):
+        return {"mercado": "futuros", "par": simbolo[8:-2], "exacta": True}
+    if simbolo.startswith("BINANCE:") and simbolo.endswith("USDT"):
+        return {"mercado": "spot", "par": simbolo[8:], "exacta": True}
+    return None
+
+
+def velas(fte: dict, intervalo: str, desde_ms: int, hasta_ms: int):
     """Velas [ts, o, h, l, c] con apertura en [desde, hasta)."""
     cur = desde_ms
     while cur < hasta_ms:
-        url = (f"{KLINES}?symbol={SIMBOLO}&interval={intervalo}"
-               f"&startTime={cur}&endTime={hasta_ms - 1}&limit=1500")
+        url = (f"{KLINES[fte['mercado']]}?symbol={fte['par']}&interval={intervalo}"
+               f"&startTime={cur}&endTime={hasta_ms - 1}&limit=1000")
         err = None
         for intento in range(4):
             try:
@@ -65,22 +85,33 @@ def velas(intervalo: str, desde_ms: int, hasta_ms: int):
         for f in filas:
             yield (f[0], float(f[1]), float(f[2]), float(f[3]), float(f[4]))
         cur = filas[-1][0] + 1
-        if len(filas) < 1500:
+        if len(filas) < 1000:
             return
         time.sleep(0.1)
 
 
 # ============================= foto → cajas ================================
-def leer_cajas(doc: dict) -> dict:
+def leer_foto(doc: dict) -> dict:
+    """símbolo → su parte de la foto. La primera foto traía solo BTC."""
+    if "simbolos" not in doc:
+        return {doc.get("simbolo", BTC): {**doc, "pricescale": 10, "minmov": 1}}
+    return doc["simbolos"]
+
+
+def leer_cajas(parte: dict) -> dict:
+    """`stop_ticks` y `tp_ticks` vienen en ticks del símbolo."""
+    tick = parte.get("minmov", 1) / parte.get("pricescale", 10)
+    dec = max(0, len(str(parte.get("pricescale", 10))) - 1)
     cajas = {}
-    for fila in filter(None, doc["pos"].split(";")):
+    for fila in filter(None, parte["pos"].split(";")):
         i, lado, t1, t2, e, st, tp = fila.split(",")
-        e, st, tp = float(e), float(st) / 10, float(tp) / 10
+        # un dibujo sin puntos llega sin precio: queda como caja inválida
+        e, st, tp = round(float(e or 0), dec), float(st) * tick, float(tp) * tick
         signo = 1 if lado == "l" else -1
         cajas[i] = {"lado": lado, "t1": int(t1), "t2": int(t2), "E": e,
-                    "stop": st, "tp": tp,
-                    "SL": round(e - signo * st, 1),
-                    "TP": round(e + signo * tp, 1)}
+                    "stop": round(st, dec), "tp": round(tp, dec),
+                    "SL": round(e - signo * st, dec),
+                    "TP": round(e + signo * tp, dec)}
     return cajas
 
 
@@ -126,13 +157,14 @@ def leer_libro() -> list:
 
 
 def estado(eventos: list) -> dict:
-    """id → {'vigente', 'caja' (últimos niveles vistos), 'eventos'}."""
+    """(símbolo, id) → {'vigente', 'caja' (últimos niveles vistos), 'eventos'}."""
     cajas = {}
     for ev in eventos:
         if ev["ev"] == "foto":
             continue
-        c = cajas.setdefault(ev["id"], {"vigente": False, "caja": None,
-                                        "eventos": []})
+        clave = (ev.get("simbolo", BTC), ev["id"])
+        c = cajas.setdefault(clave, {"vigente": False, "caja": None,
+                                     "eventos": []})
         c["eventos"].append(ev)
         if ev["ev"] in ("primera_vista", "reaparece"):
             c["vigente"], c["caja"] = True, ev["caja"]
@@ -158,37 +190,30 @@ def clasificar(c: dict, t_foto_ms: int, anterior_ms, horas: list) -> dict:
     return {"clase": "pendiente"}
 
 
-def cmd_foto(ruta: str) -> None:
-    with open(ruta, "rb") as fh:
-        crudo = fh.read()
-    doc = json.loads(crudo)
-    nombre = os.path.basename(ruta)
-    t_ms = int(doc["t_pagina_ms"])
-    eventos = leer_libro()
-    fotos = [e for e in eventos if e["ev"] == "foto"]
-    if any(f["foto"] == nombre for f in fotos):
-        sys.exit(f"{nombre} ya está en el libro")
-    anterior = fotos[-1]["t_ms"] if fotos else None
-    if anterior is not None and t_ms <= anterior:
-        sys.exit("la foto es anterior a la última del libro")
-    ahora = leer_cajas(doc)
-    conocidas = estado(eventos)
-    base = {"foto": nombre, "t_ms": t_ms, "foto_anterior_ms": anterior}
-    nuevas = [i for i in ahora if i not in conocidas]
-    idas = [i for i, c in conocidas.items() if c["vigente"] and i not in ahora]
+def foto_del_simbolo(simbolo: str, parte: dict, nombre: str, anterior,
+                     conocidas: dict) -> list:
+    """Eventos que deja la parte de UN símbolo de la foto."""
+    t_ms = int(parte["t_pagina_ms"])
+    ahora = leer_cajas(parte)
+    base = {"foto": nombre, "simbolo": simbolo, "t_ms": t_ms,
+            "foto_anterior_ms": anterior}
+    mias = {i: c for (sim, i), c in conocidas.items() if sim == simbolo}
+    nuevas = [i for i in ahora if i not in mias]
+    idas = [i for i, c in mias.items() if c["vigente"] and i not in ahora]
     # Si TradingView cambiara los ids entre cargas, todo «desaparecería» y
     # «aparecería» a la vez: una caja nueva idéntica a una que se fue es la misma.
-    firma = {(niveles(conocidas[i]["caja"]), conocidas[i]["caja"]["t1"]): i
-             for i in idas}
+    firma = {(niveles(mias[i]["caja"]), mias[i]["caja"]["t1"]): i for i in idas}
     salida = []
+    f = fuente(simbolo)
+    if f and not f["exacta"]:
+        base["velas_aproximadas"] = f["par"]
     validas = [ahora[i] for i in nuevas if ahora[i]["E"] > 0]
-    horas = []
-    if validas:
+    horas, precio = [], None
+    if f and validas:
         desde = min(min(c["t1"] * 1000, t_ms) for c in validas)
-        horas = list(velas("1h", desde // 3_600_000 * 3_600_000, t_ms))
-    precio = None
-    for v in velas("1m", t_ms - 180_000, t_ms):
-        precio = v[4]
+        horas = list(velas(f, "1h", desde // 3_600_000 * 3_600_000, t_ms))
+        for v in velas(f, "1m", t_ms - 180_000, t_ms):
+            precio = v[4]
     for i in nuevas:
         c = ahora[i]
         gemela = firma.pop((niveles(c), c["t1"]), None)
@@ -197,12 +222,13 @@ def cmd_foto(ruta: str) -> None:
             salida.append({**base, "ev": "id_cambiado", "id": gemela,
                            "id_nuevo": i})
             continue
+        clase = (clasificar(c, t_ms, anterior, horas) if f or c["E"] <= 0
+                 else {"clase": "sin_velas"})
         salida.append({**base, "ev": "primera_vista", "id": i, "caja": c,
-                       "precio_al_verla": precio,
-                       **clasificar(c, t_ms, anterior, horas),
-                       "contexto": contexto(c, doc)})
+                       "precio_al_verla": precio, **clase,
+                       "contexto": contexto(c, parte)})
     for i, c in ahora.items():
-        k = conocidas.get(i)
+        k = mias.get(i)
         if k is None:
             continue
         if not k["vigente"]:
@@ -213,8 +239,43 @@ def cmd_foto(ruta: str) -> None:
                            "cambian_niveles": niveles(k["caja"]) != niveles(c)})
     for i in idas:
         salida.append({**base, "ev": "desaparece", "id": i})
-    salida.append({**base, "ev": "foto", "n_cajas": len(ahora),
-                   "total_formas": doc.get("total_formas"),
+    return salida
+
+
+def cmd_foto(ruta: str) -> None:
+    with open(ruta, "rb") as fh:
+        crudo = fh.read()
+    doc = json.loads(crudo)
+    nombre = os.path.basename(ruta)
+    partes = dict(leer_foto(doc))
+    eventos = leer_libro()
+    fotos = [e for e in eventos if e["ev"] == "foto"]
+    if any(f["foto"] == nombre for f in fotos):
+        sys.exit(f"{nombre} ya está en el libro")
+    t_ms = max(int(p["t_pagina_ms"]) for p in partes.values())
+    if fotos and t_ms <= fotos[-1]["t_ms"]:
+        sys.exit("la foto es anterior a la última del libro")
+    # Un símbolo que se recorrió y no tiene cajas también es una observación:
+    # si antes tenía, ahora se borraron.
+    for simbolo, visto in doc.get("barrido", {}).items():
+        if simbolo not in partes and "/" in visto:
+            partes[simbolo] = {"t_pagina_ms": t_ms, "pos": "", "zonas": "",
+                               "lineas": ""}
+    # La foto anterior de CADA símbolo: uno que se captura por primera vez no
+    # tiene, aunque el libro ya tenga fotos de otros.
+    ultima = {}
+    for f in fotos:
+        for sim, t in f.get("simbolos", {BTC: f["t_ms"]}).items():
+            ultima[sim] = t
+    conocidas = estado(eventos)
+    salida = []
+    for simbolo in sorted(partes):
+        salida += foto_del_simbolo(simbolo, partes[simbolo], nombre,
+                                   ultima.get(simbolo), conocidas)
+    salida.append({"ev": "foto", "foto": nombre, "t_ms": t_ms,
+                   "simbolos": {s: int(p["t_pagina_ms"])
+                                for s, p in sorted(partes.items())},
+                   "n_cajas": sum(len(leer_cajas(p)) for p in partes.values()),
                    "sha256": hashlib.sha256(crudo).hexdigest()})
     with open(LIBRO, "a", encoding="utf-8") as fh:
         for ev in salida:
@@ -313,26 +374,32 @@ def cmd_evaluar() -> None:
     eventos = leer_libro()
     cajas = estado(eventos)
     ahora_ms = int(time.time() * 1000) // 60_000 * 60_000   # solo velas cerradas
-    pendientes = {i: c for i, c in cajas.items()
-                  if c["eventos"][0].get("clase") == "pendiente"}
     lecturas = {"toque": 0.0, "penetracion": float(PEN_PB)}
     salida = {k: [] for k in lecturas}
-    if pendientes:
-        desde = min(c["eventos"][0]["t_ms"] for c in pendientes.values())
-        minutos = list(velas("1m", desde // 60_000 * 60_000, ahora_ms))
-        for i, c in sorted(pendientes.items(),
-                           key=lambda kv: kv[1]["eventos"][0]["t_ms"]):
+    pendientes = {k: c for k, c in cajas.items()
+                  if c["eventos"][0].get("clase") == "pendiente"}
+    for simbolo in sorted({k[0] for k in pendientes}):
+        suyas = {k: c for k, c in pendientes.items() if k[0] == simbolo}
+        desde = min(c["eventos"][0]["t_ms"] for c in suyas.values())
+        f = fuente(simbolo)
+        minutos = list(velas(f, "1m", desde // 60_000 * 60_000, ahora_ms))
+        for (_, i), c in sorted(suyas.items(),
+                                key=lambda kv: kv[1]["eventos"][0]["t_ms"]):
             vista = c["eventos"][0]["t_ms"]
             tramo = [m for m in minutos if m[0] >= vista]
             for nombre, pen in lecturas.items():
-                salida[nombre].append({"id": i, "vista_ms": vista,
+                salida[nombre].append({"simbolo": simbolo, "id": i,
+                                       "velas_exactas": f["exacta"],
+                                       "vista_ms": vista,
                                        **evaluar_caja(c["eventos"], tramo, pen)})
     clases = {}
-    for c in cajas.values():
+    for (simbolo, _), c in cajas.items():
         k = c["eventos"][0].get("clase", "?")
-        clases[k] = clases.get(k, 0) + 1
+        clases.setdefault(simbolo, {})
+        clases[simbolo][k] = clases[simbolo].get(k, 0) + 1
     doc = {"evaluado_hasta_ms": ahora_ms,
-           "criterios": {"velas": "Binance USDⓈ-M BTCUSDT, 1 minuto",
+           "criterios": {"velas": "Binance, 1 minuto: perpetuo o spot del símbolo; "
+                                  "aproximadas donde se indica",
                          "penetracion_pb": PEN_PB,
                          "costo_ida_y_vuelta": COSTO_IDA_VUELTA,
                          "misma_vela": "SL antes que TP; en la vela del "
@@ -340,18 +407,23 @@ def cmd_evaluar() -> None:
                          "frescura_dias": FRESCURA_MS // 86_400_000,
                          "caducidad_dias": CADUCIDAD_MS // 86_400_000},
            "fotos": sum(e["ev"] == "foto" for e in eventos),
-           "cajas_por_clase": clases,
+           "cajas_por_simbolo_y_clase": clases,
            "resumen": {k: resumen(v) for k, v in salida.items()},
+           "resumen_solo_velas_exactas": {
+               k: resumen([x for x in v if x["velas_exactas"]])
+               for k, v in salida.items()},
            "cajas": salida}
     with open(EVALUACION, "w", encoding="utf-8") as fh:
         json.dump(doc, fh, ensure_ascii=False, indent=1, sort_keys=True)
         fh.write("\n")
-    print(json.dumps({"fotos": doc["fotos"], "clases": clases,
-                      "resumen": doc["resumen"]}, ensure_ascii=False))
+    print(json.dumps({"fotos": doc["fotos"], "resumen": doc["resumen"]},
+                     ensure_ascii=False))
+    for simbolo, k in sorted(clases.items()):
+        print(f"  {simbolo}: {json.dumps(k, ensure_ascii=False, sort_keys=True)}")
     for f in salida["toque"]:
         p = f["plan"]
-        print(f"  {f['id']} {p['lado']} E={p['E']} SL={p['SL']} TP={p['TP']} "
-              f"RR={p['tp'] / p['stop']:.2f} -> {f['estado']}")
+        print(f"  {f['simbolo']} {f['id']} {p['lado']} E={p['E']} SL={p['SL']} "
+              f"TP={p['TP']} RR={p['tp'] / p['stop']:.2f} -> {f['estado']}")
 
 
 if __name__ == "__main__":

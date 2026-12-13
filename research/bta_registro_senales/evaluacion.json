@@ -15,6 +15,8 @@
      "t2": 1797063300,
      "tp": 1063.4
     },
+    "simbolo": "BINANCE:BTCUSDT.P",
+    "velas_exactas": true,
     "vista_ms": 1797200073603
    },
    {
@@ -31,6 +33,8 @@
      "t2": 1797087600,
      "tp": 502.4
     },
+    "simbolo": "BINANCE:BTCUSDT.P",
+    "velas_exactas": true,
     "vista_ms": 1797200073603
    },
    {
@@ -47,6 +51,8 @@
      "t2": 1797174000,
      "tp": 724.5
     },
+    "simbolo": "BINANCE:BTCUSDT.P",
+    "velas_exactas": true,
     "vista_ms": 1797200073603
    }
   ],
@@ -65,6 +71,8 @@
      "t2": 1797063300,
      "tp": 1063.4
     },
+    "simbolo": "BINANCE:BTCUSDT.P",
+    "velas_exactas": true,
     "vista_ms": 1797200073603
    },
    {
@@ -81,6 +89,8 @@
      "t2": 1797087600,
      "tp": 502.4
     },
+    "simbolo": "BINANCE:BTCUSDT.P",
+    "velas_exactas": true,
     "vista_ms": 1797200073603
    },
    {
@@ -97,15 +107,83 @@
      "t2": 1797174000,
      "tp": 724.5
     },
+    "simbolo": "BINANCE:BTCUSDT.P",
+    "velas_exactas": true,
     "vista_ms": 1797200073603
    }
   ]
  },
- "cajas_por_clase": {
-  "antigua_sin_toque": 3,
-  "invalida": 3,
-  "pendiente": 3,
-  "tocada_antes": 51
+ "cajas_por_simbolo_y_clase": {
+  "BINANCE:AAVEUSDT.P": {
+   "invalida": 2
+  },
+  "BINANCE:ADAUSDT.P": {
+   "tocada_antes": 2
+  },
+  "BINANCE:ATOMUSDT.P": {
+   "tocada_antes": 1
+  },
+  "BINANCE:BNBUSDT.P": {
+   "tocada_antes": 2
+  },
+  "BINANCE:BTCUSDT": {
+   "tocada_antes": 1
+  },
+  "BINANCE:BTCUSDT.P": {
+   "antigua_sin_toque": 3,
+   "invalida": 3,
+   "pendiente": 3,
+   "tocada_antes": 51
+  },
+  "BINANCE:DOGEUSDT.P": {
+   "tocada_antes": 1
+  },
+  "BINANCE:ETCUSDT.P": {
+   "invalida": 1
+  },
+  "BINANCE:ETHUSDT": {
+   "tocada_antes": 5
+  },
+  "BINANCE:ETHUSDT.P": {
+   "tocada_antes": 2
+  },
+  "BINANCE:FETUSDT.P": {
+   "tocada_antes": 1
+  },
+  "BINANCE:GALAUSDT.P": {
+   "tocada_antes": 1
+  },
+  "BINANCE:INJUSDT.P": {
+   "tocada_antes": 1
+  },
+  "BINANCE:LINKUSDT.P": {
+   "tocada_antes": 2
+  },
+  "BINANCE:LTCUSDT.P": {
+   "tocada_antes": 1
+  },
+  "BINANCE:SOLUSDT": {
+   "tocada_antes": 2
+  },
+  "BINANCE:SOLUSDT.P": {
+   "tocada_antes": 1
+  },
+  "BINANCE:SUIUSDT.P": {
+   "tocada_antes": 1
+  },
+  "BINANCE:XLMUSDT.P": {
+   "invalida": 1
+  },
+  "BINANCE:ZECUSDT.P": {
+   "tocada_antes": 1
+  },
+  "BITSTAMP:BTCUSD": {
+   "sin_velas": 10
+  },
+  "FOREXCOM:XAUUSD": {
+   "antigua_sin_toque": 1,
+   "tocada_antes": 71
+  }
  },
  "criterios": {
   "caducidad_dias": 14,
@@ -113,11 +191,31 @@
   "frescura_dias": 3,
   "misma_vela": "SL antes que TP; en la vela del llenado solo cuenta el SL",
   "penetracion_pb": 2,
-  "velas": "Binance USDⓈ-M BTCUSDT, 1 minuto"
+  "velas": "Binance, 1 minuto: perpetuo o spot del símbolo; aproximadas donde se indica"
  },
- "evaluado_hasta_ms": 1797200400000,
- "fotos": 1,
+ "evaluado_hasta_ms": 1797201540000,
+ "fotos": 2,
  "resumen": {
+  "penetracion": {
+   "R_bruto": 0,
+   "R_neto": 0,
+   "cajas": 3,
+   "cerradas": 0,
+   "por_estado": {
+    "pendiente": 3
+   }
+  },
+  "toque": {
+   "R_bruto": 0,
+   "R_neto": 0,
+   "cajas": 3,
+   "cerradas": 0,
+   "por_estado": {
+    "pendiente": 3
+   }
+  }
+ },
+ "resumen_solo_velas_exactas": {
   "penetracion": {
    "R_bruto": 0,
    "R_neto": 0,
