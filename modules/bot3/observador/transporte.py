@@ -80,9 +80,18 @@ CAMPOS_RESPUESTA = ("generacion", "pedido", "ok", "status", "retry_after",
 class TransporteCerrado(RuntimeError):
     """El observador está roto, no la red. `codigo: 1`, y NO consume intento."""
 
+    # Marca que los `except Exception` del ciclo respetan: no se disfraza de
+    # falla de red ni de «sin reloj».
+    falla_cerrado = True
+
 
 class FalloDeRed(RuntimeError):
     """Reintentable: consume intento y entra al backoff (§20.4)."""
+
+    # Marca que el ciclo reconoce sin importar esta capa: agotada la serie de
+    # intentos, la paginación falló y el ciclo queda SIN ingerir (§20.4). No es
+    # un fallo cerrado del observador.
+    falla_de_red = True
 
     def __init__(self, clase: str, detalle: str = "",
                  retry_after: float | None = None):

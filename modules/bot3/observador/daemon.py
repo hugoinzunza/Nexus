@@ -170,14 +170,21 @@ def watermark_lotes(motor) -> int | None:
 
 
 def avanzar_lotes(motor, m15: dict, verificacion,
-                  reloj: int | None = None) -> dict:
+                  reloj: int | None = None, cancelar=None) -> dict:
     """Procesa los lotes pendientes en orden, deteniéndose en el primero que
-    no avance —por no ser finalizable o por la zona de corte."""
+    no avance —por no ser finalizable o por la zona de corte.
+
+    `cancelar` se consulta ENTRE lotes (§20.6): cada lote finalizado es durable
+    por sí mismo y el reinicio reconstruye por replay hasta donde se llegó, así
+    que abortar entre dos no pierde nada. Sin ese punto, tras una caída larga
+    la salida dependía de procesar miles de lotes de backlog."""
     desde_T = watermark_lotes(motor)
     procesados, bloqueo = [], None
     for T in cierres_de(m15, motor.mercados):
         if desde_T is not None and T <= desde_T:
             continue
+        if cancelar is not None:
+            cancelar()
         permiso = puede_procesar_lote(motor, T, verificacion)
         if not permiso["procesar"]:
             bloqueo = {"T": T, **permiso}
@@ -208,9 +215,14 @@ def buffers_no_vacios(m15: dict, h4: dict) -> dict:
 
 
 def capturar(barrera: BarreraCiclo, motor, m15: dict, h4: dict, libro,
-             silencio, destino: str, ahora: int, verificacion) -> dict | None:
+             silencio, destino: str, ahora: int, verificacion,
+             cancelar=None) -> dict | None:
     """Captura consistente DENTRO de la barrera ya retenida. No la readquiere:
-    con un mutex no reentrante sería un deadlock."""
+    con un mutex no reentrante sería un deadlock.
+
+    `cancelar` se consulta entre archivos (§20.6). Si corta, el destino
+    incompleto se BORRA y el sidecar NO queda `pending`: una copia parcial no
+    se puede reanudar (§13.5.1) y dejaría la cohorte trabada."""
     if not barrera.retenida:
         raise RuntimeError(
             "la captura exige la barrera del ciclo RETENIDA, no readquirida")
@@ -227,22 +239,33 @@ def capturar(barrera: BarreraCiclo, motor, m15: dict, h4: dict, libro,
     firma = libro.firma()
     os.makedirs(destino, exist_ok=True)
     copias = {}
-    for tf, mapa in (("15m", m15), ("4h", h4)):
-        for mercado, alm in mapa.items():
-            if alm.ruta and os.path.exists(alm.ruta):
-                dst = os.path.join(destino, f"{mercado}_{tf}.jsonl")
-                shutil.copy(alm.ruta, dst)
-                copias[(mercado, tf)] = dst
-    ruta_libro = os.path.join(destino, "libro.jsonl")
-    if libro.ruta and os.path.exists(libro.ruta):
-        shutil.copy(libro.ruta, ruta_libro)
-    # El sidecar de silencio VIAJA: decide un terminal futuro y el clon frío
-    # no puede reconstruirlo — una ausencia H4 permanente todavía no es un
-    # marcador sellado.
-    ruta_silencio = None
-    if silencio is not None:
-        ruta_silencio = os.path.join(destino, C.ARCHIVO_SILENCIO)
-        silencio.guardar(ruta_silencio)
+    try:
+        for tf, mapa in (("15m", m15), ("4h", h4)):
+            for mercado, alm in mapa.items():
+                if cancelar is not None:
+                    cancelar()
+                if alm.ruta and os.path.exists(alm.ruta):
+                    dst = os.path.join(destino, f"{mercado}_{tf}.jsonl")
+                    shutil.copy(alm.ruta, dst)
+                    copias[(mercado, tf)] = dst
+        if cancelar is not None:
+            cancelar()
+        ruta_libro = os.path.join(destino, "libro.jsonl")
+        if libro.ruta and os.path.exists(libro.ruta):
+            shutil.copy(libro.ruta, ruta_libro)
+        # El sidecar de silencio VIAJA: decide un terminal futuro y el clon
+        # frío no puede reconstruirlo — una ausencia H4 permanente todavía no
+        # es un marcador sellado.
+        ruta_silencio = None
+        if silencio is not None:
+            ruta_silencio = os.path.join(destino, C.ARCHIVO_SILENCIO)
+            silencio.guardar(ruta_silencio)
+    except BaseException:
+        # Corte o fallo A MITAD de la copia: se borra el destino. El sidecar
+        # todavía no se marcó `pending` —eso ocurre recién abajo, con la copia
+        # completa—, así que no queda apuntando a una captura irreanudable.
+        shutil.rmtree(destino, ignore_errors=True)
+        raise
     verificacion.pendiente(ahora, digest, firma, destino)
     return {"digest": digest, "firma": firma, "destino": destino,
             "instante": int(ahora), "copias": copias,
@@ -251,7 +274,68 @@ def capturar(barrera: BarreraCiclo, motor, m15: dict, h4: dict, libro,
             "mercados": list(motor.mercados)}
 
 
-def reconstruir_en_frio(captura: dict, commit: str = "dev") -> tuple:
+def lotes_del_libro(libro) -> int | None:
+    """El último lote que el LIBRO acredita como finalizado."""
+    ts = [e["effective_at"] for e in libro.eventos
+          if e["tipo"] == "lote_finalizado"]
+    return max(ts) if ts else None
+
+
+def cota_del_libro(libro, bootstrap_hasta) -> int:
+    """Hasta dónde llegó el vivo, según el LIBRO: el último `lote_finalizado`
+    que acredita. Sin ninguno, el vivo no pasó de la frontera —los lotes de
+    bootstrap no se emiten, y el arranque los rehace todos—; y sin frontera, no
+    procesó ninguno."""
+    acreditado = lotes_del_libro(libro)
+    if acreditado is not None:
+        return acreditado
+    return bootstrap_hasta if bootstrap_hasta is not None else -1
+
+
+def replay(motor, m15: dict, h4: dict, cancelar=None,
+           hasta: int | None = None, exigir: bool = False) -> dict:
+    """La secuencia canónica sobre el prefijo SELLADO: huecos locales y
+    después un lote por cierre, en orden. Es la única recuperación del motor,
+    que no persiste candidatos, órdenes, posiciones ni `lotes_finalizados`.
+
+    `cancelar` se consulta ENTRE lotes: el replay solo reconstruye memoria y
+    sus appends son idempotentes, así que se aborta en cualquier lote y el
+    arranque siguiente rehace el mismo camino (§20.6).
+
+    `hasta` lo usa el ARRANQUE (§20.2.1): no pasa del último lote que el libro
+    ya acredita. El replay «nunca crea lotes nuevos»; lo que quedó sellado sin
+    procesar le corresponde al ciclo, que es el que aplica la precondición H4,
+    el lag y la zona de corte. Sin esa cota, un arranque con la verificación
+    en `pending` procesaría acá los lotes de la zona de corte que el vivo
+    tenía justamente retenidos.
+
+    `exigir`: con `hasta`, un lote que el libro da por finalizado y que el
+    prefijo sellado ya NO deja finalizar es historia que dejó de reproducirse:
+    fallo cerrado."""
+    emitir_huecos_locales(motor, m15, h4)
+    hechos = 0
+    for T in cierres_de(m15, motor.mercados):
+        if hasta is not None and T > hasta:
+            break
+        if cancelar is not None:
+            cancelar()
+        # `processed_at` es telemetría volátil y queda fuera de la comparación
+        # de payload, así que el replay puede usar su propio reloj.
+        if not procesar_lote_canonico(motor, T):
+            if exigir and motor._emitiendo(T):
+                raise ValueError(
+                    f"el libro acredita lotes hasta {hasta} y el prefijo "
+                    f"sellado ya no deja finalizar {T}: la historia dejó de "
+                    f"reproducirse")
+            break
+        hechos += 1
+        if motor.cortado:
+            break
+    return {"lotes": hechos, "watermark": watermark_lotes(motor)}
+
+
+def reconstruir_en_frio(captura: dict, commit: str = "dev",
+                        cancelar=None) -> tuple:
     """Arranque EN FRÍO desde la copia: almacenes recargados con
     `Almacen.cargar` —que revalida la cadena entera—, libro releído desde el
     archivo y motor reconstruido con la MISMA secuencia canónica."""
@@ -262,14 +346,20 @@ def reconstruir_en_frio(captura: dict, commit: str = "dev") -> tuple:
     libro = Ledger(captura["libro"], commit=commit)
     motor = Motor(m15, h4, tuple(captura["mercados"]), libro,
                   bootstrap_hasta=captura["bootstrap_hasta"])
-    emitir_huecos_locales(motor, m15, h4)
-    for T in cierres_de(m15, motor.mercados):
-        # `processed_at` es telemetría volátil y queda fuera de la comparación
-        # de payload, así que el clon frío puede usar su propio reloj.
-        if not procesar_lote_canonico(motor, T):
-            break
-        if motor.cortado:
-            break
+    # §20.6: la comparación fría se puede ABORTAR entre lotes. El sidecar queda
+    # `pending` con su copia COMPLETA, y el arranque siguiente la retoma
+    # (§13.5.1).
+    #
+    # La cota es la MISMA que la del arranque (§20.2.1: «la misma secuencia»):
+    # el clon frío procesa los lotes que el vivo procesó, ni uno más. Los
+    # almacenes pueden tener velas selladas que el vivo todavía NO procesó
+    # —catch-up, grilla H4 sin resolver, zona de corte retenida, apagado entre
+    # dos lotes—, y un clon que las procesara por su cuenta produciría eventos
+    # que el vivo no tiene: una divergencia FALSA, que publica
+    # `BLOCKED_INTEGRITY` sobre una cohorte sana. Lo que se verifica es el
+    # determinismo de lo procesado, no cuánto falta procesar.
+    replay(motor, m15, h4, cancelar,
+           hasta=cota_del_libro(libro, captura["bootstrap_hasta"]))
     silencio = (_cargar_silencio_frio(captura["silencio"])
                 if captura.get("silencio") else None)
     doc = silencio.documento() if silencio is not None else None
@@ -325,9 +415,9 @@ def _cargar_silencio_frio(ruta: str):
 
 
 def verificar_en_frio(captura: dict, verificacion, ahora: int,
-                      commit: str = "dev") -> dict:
+                      commit: str = "dev", cancelar=None) -> dict:
     """Reconstruye y compara. Se ejecuta FUERA de la barrera."""
-    motor, m15, h4, libro, doc = reconstruir_en_frio(captura, commit)
+    motor, m15, h4, libro, doc = reconstruir_en_frio(captura, commit, cancelar)
     digest = E.observer_state_digest(motor, m15, h4, doc)
     firma = libro.firma()
     igual = digest == captura["digest"] and firma == captura["firma"]
@@ -580,7 +670,7 @@ def transicion_terminal(barrera: BarreraCiclo, estado_dir: str, motivo: str,
 
 def reanudar(barrera: BarreraCiclo, estado_dir: str, identidad: dict,
              motor, m15: dict, h4: dict, libro, ahora: int,
-             verificacion=None) -> dict | None:
+             verificacion=None, cancelar=None) -> dict | None:
     """Al arrancar, ANTES de abrir ningún ciclo (§13.5).
 
     Un terminal publicado prohíbe ciclos. Un `terminal.request` sin terminal
@@ -634,7 +724,8 @@ def reanudar(barrera: BarreraCiclo, estado_dir: str, identidad: dict,
     resultado = verificar_y_reaccionar(barrera, captura, verificacion, ahora,
                                        estado_dir, identidad, motor, m15, h4,
                                        libro, commit=identidad.get("commit",
-                                                                   "dev"))
+                                                                   "dev"),
+                                       cancelar=cancelar)
     terminal = resultado.get("terminal")
     if terminal is None or terminal.get("estado") == "espera":
         raise ValueError(
@@ -715,10 +806,12 @@ def cerrar_si_corresponde(barrera: BarreraCiclo, estado_dir: str,
 def verificar_y_reaccionar(barrera: BarreraCiclo, captura: dict,
                            verificacion, ahora: int, estado_dir: str,
                            identidad: dict, motor, m15: dict, h4: dict,
-                           libro, commit: str = "dev") -> dict:
+                           libro, commit: str = "dev",
+                           cancelar=None) -> dict:
     """Verifica en frío y, si diverge, DISPARA el terminal. Antes se marcaba
     la divergencia en el sidecar y ahí quedaba."""
-    resultado = verificar_en_frio(captura, verificacion, ahora, commit)
+    resultado = verificar_en_frio(captura, verificacion, ahora, commit,
+                                  cancelar)
     if not resultado["igual"]:
         # Dos fases, igual que el ciclo: si otra causa del mismo turno ya está
         # anotada, la precedencia decide; y `verificacion` ya quedó en
@@ -748,7 +841,8 @@ def verificar_y_reaccionar(barrera: BarreraCiclo, captura: dict,
 
 def atender_pedido_verificacion(barrera: BarreraCiclo, estado_dir: str,
                                 motor, m15: dict, h4: dict, libro, silencio,
-                                verificacion, ahora: int) -> dict | None:
+                                verificacion, ahora: int,
+                                cancelar=None) -> dict | None:
     """§12: se atiende con la barrera YA RETENIDA, y solo si el motor NO cortó.
 
     Capturar con un corte científico ya alcanzado podía encontrar buffers y
@@ -758,18 +852,39 @@ def atender_pedido_verificacion(barrera: BarreraCiclo, estado_dir: str,
     if not os.path.exists(ruta):
         return None
     destino = os.path.join(estado_dir, "scratch", f"captura_{int(ahora)}")
-    return capturar(barrera, motor, m15, h4, libro, silencio, destino, ahora,
-                    verificacion)
+    captura = capturar(barrera, motor, m15, h4, libro, silencio, destino,
+                       ahora, verificacion, cancelar)
+    if captura is not None:
+        # El pedido quedó ATENDIDO y se consume. Dejarlo ahí hacía que cada
+        # ciclo siguiente volviera a capturar —una comparación fría completa
+        # por minuto—, porque nada más lo retiraba. Se borra DESPUÉS de que el
+        # sidecar es durable en `pending`: una caída entre las dos cosas deja
+        # el pedido, y lo peor que pasa es una verificación de más.
+        #
+        # Con buffers pendientes (`deferred`) NO se consume: sigue sin atender
+        # y se reintenta el ciclo siguiente.
+        os.unlink(ruta)
+        fd = os.open(estado_dir, os.O_RDONLY)
+        try:
+            os.fsync(fd)
+        finally:
+            os.close(fd)
+    return captura
 
 
 def ciclo(fetch, barrera: BarreraCiclo, motor, m15: dict, h4: dict, libro,
           verificacion, reloj_local, silencio=None, estado_dir=None,
-          identidad=None) -> dict:
+          identidad=None, al_iniciar=None, cancelar=None) -> dict:
     """Un pull = un ciclo = un reloj observado.
 
     `eligibility_time` se muestrea UNA vez y ANTES de tomar la barrera: si no
     está, el ciclo termina sin ingerir. El motor recibe el reloj LOCAL como
-    `processed_at` (CF-34); el de Binance solo filtra velas."""
+    `processed_at` (CF-34); el de Binance solo filtra velas.
+
+    `al_iniciar(elegibilidad)` es el gancho del PROCESO, no del ciclo (§20.5):
+    ahí se programa el `verify.request` por cadencia. `cancelar` es el punto de
+    cancelación cooperativa de §20.6, consultado entre lotes y entre archivos
+    de una copia."""
     parte = {"ingirio": False, "procesados": [], "incidencias": [],
              "ultimo_T": watermark_lotes(motor)}
     if barrera.terminal:
@@ -787,6 +902,8 @@ def ciclo(fetch, barrera: BarreraCiclo, motor, m15: dict, h4: dict, libro,
         parte["motivo"] = f"sin reloj: {exc}"
         return parte                                # NO se ingiere nada
     parte["eligibility_time"] = elegibilidad
+    if al_iniciar is not None:
+        al_iniciar(elegibilidad)
     local = reloj_local()
     inc = B.deriva(elegibilidad, local)
     if inc:
@@ -803,11 +920,36 @@ def ciclo(fetch, barrera: BarreraCiclo, motor, m15: dict, h4: dict, libro,
         if barrera.cierre_en_curso:
             parte["motivo"] = "cierre en curso: ventana de recolección abierta"
             return parte
-        partes = I.ingerir_ciclo(fetch, m15, h4, elegibilidad)
+        try:
+            partes = I.ingerir_ciclo(fetch, m15, h4, elegibilidad)
+        except Exception as exc:                    # noqa: BLE001
+            if not getattr(exc, "falla_de_red", False):
+                raise
+            # §20.4: el `fetch` agotó sus intentos, la paginación falló y el
+            # ciclo queda SIN ingerir. No es un error del observador, y sobre
+            # todo no es evidencia: los streams que no se alcanzaron a pedir no
+            # dijeron nada, así que NO se actualiza el silencio —medio universo
+            # observado es evidencia sesgada— ni se procesa ningún lote. Lo que
+            # ya se selló queda sellado y lo que falta se rehace el ciclo
+            # siguiente.
+            for mapa in (m15, h4):
+                for alm in mapa.values():
+                    alm.sincronizar()
+            parte["motivo"] = f"red: {exc}"
+            parte["ingesta_parcial"] = True
+            return parte
         parte["ingirio"] = True
         parte["streams"] = partes
         if silencio is not None:
             _actualizar_silencio(silencio, partes, elegibilidad, h4)
+            if estado_dir:
+                # UNIDAD DE SILENCIO (§20.6, rev.24): actualizar los 14 streams
+                # Y persistir, antes de los lotes. Guardarlo al final lo dejaba
+                # a merced del camino de salida: un `SIGKILL`, un pánico o un
+                # corte de energía perdían la evidencia acumulada y las 72 h
+                # volvían a empezar. La memoria tampoco basta: sin persistir,
+                # un reinicio pierde las observaciones.
+                silencio.guardar(os.path.join(estado_dir, C.ARCHIVO_SILENCIO))
         # §5: el marcador tiene que ser DURABLE antes de que exista el evento
         # que lo cita. El `fsync` va ANTES de emitir, no después.
         for mapa in (m15, h4):
@@ -817,16 +959,13 @@ def ciclo(fetch, barrera: BarreraCiclo, motor, m15: dict, h4: dict, libro,
         decision = I.puede_procesar(m15, h4, elegibilidad, elegibilidad)
         parte["decision"] = decision
         if decision["procesar"]:
-            avance = avanzar_lotes(motor, m15, verificacion, local)
+            avance = avanzar_lotes(motor, m15, verificacion, local,
+                                   cancelar)
             parte["procesados"] = avance["procesados"]
             parte["ultimo_T"] = avance["ultimo_T"]
             if avance["bloqueo"]:
                 parte["bloqueado_por"] = avance["bloqueo"]
         libro.sincronizar()
-        if silencio is not None and estado_dir:
-            # La memoria no basta: sin persistir, un reinicio pierde las
-            # observaciones y las 72 h nunca producirían un terminal.
-            silencio.guardar(os.path.join(estado_dir, C.ARCHIVO_SILENCIO))
         # ORDEN CONGELADO del final del ciclo (§12, rev.14/15), con la barrera
         # YA RETENIDA y sin readquirirla —el mutex no es reentrante—:
         #
@@ -858,9 +997,14 @@ def ciclo(fetch, barrera: BarreraCiclo, motor, m15: dict, h4: dict, libro,
                                 h4, libro, ya_retenida=True,
                                 verificacion=verificacion)
             if not motor.cortado:
+                # §20.5: los instantes del sidecar de verificación son el
+                # `eligibility_time` del ciclo que los produjo, NUNCA el reloj
+                # local. La cadencia de las 6 h se mide contra ellos, y
+                # mezclar relojes haría que una deriva del host adelantara o
+                # atrasara las capturas.
                 parte["captura"] = atender_pedido_verificacion(
                     barrera, estado_dir, motor, m15, h4, libro, silencio,
-                    verificacion, local)
+                    verificacion, elegibilidad, cancelar)
     # FUERA de la barrera: primer disparador de §9.1.3 — el ciclo que registra
     # una causa intenta la fase B apenas la suelta.
     if causas:

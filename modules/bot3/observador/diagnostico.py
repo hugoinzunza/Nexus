@@ -105,8 +105,11 @@ POR_MOTIVO = {
                    "admite": ("senal", "estado_crudo")},
     # lo escribe el wrapper cuando el daemon no dejó diagnóstico; conserva el
     # estado crudo que observó, y el código que clasificó
+    # `traceback` lleva acá la COLA DE STDERR (§20.6.2): el wrapper no tiene
+    # la excepción —un padre solo recibe el estado de salida—, y esa cola es
+    # lo único que le queda al operador de un daemon que murió sin escribir.
     MOTIVO_SIN_DIAGNOSTICO: {"codigos": (1, 2), "exige": ("estado_crudo",),
-                             "admite": ("estado_crudo",)},
+                             "admite": ("estado_crudo", "traceback")},
     # un bug del wrapper no se arregla reintentando
     MOTIVO_WRAPPER: {"codigos": (1,), "exige": (), "admite": ("traceback",)},
     # §20.4.2.1: la muerte del supervisor no es un reinicio
@@ -501,6 +504,27 @@ def archivar_diagnostico(estado_dir: str, cuerpo: dict) -> str:
     if not enlazar_exclusivo(origen, destino):
         raise Conflicto(f"{destino} ya existe: no se pisa historia")
     return destino
+
+
+def ruta_archivo_de(estado_dir: str, cuerpo: dict) -> str:
+    return os.path.join(
+        estado_dir, CARPETA_DIAGNOSTICOS,
+        f"fallo_cerrado.{cuerpo['ocurrido_en']}.{cuerpo['checksum'][:8]}.json")
+
+
+def completar_archivado_pendiente(estado_dir: str) -> bool:
+    """§20.6.4, en el ARRANQUE: una caída entre `link` y `unlink` deja el
+    diagnóstico activo y su archivado sobre el MISMO archivo. No es
+    ambigüedad: es la mitad de una operación cuya otra mitad ya es durable, y
+    se completa el `unlink`. Con inodos distintos es una colisión: `Conflicto`.
+
+    Devuelve `True` si completó el retiro —y entonces ya no hay diagnóstico
+    vigente—."""
+    origen = os.path.join(estado_dir, C.ARCHIVO_FALLO_CERRADO)
+    if not os.path.exists(origen):
+        return False
+    cuerpo = validar_diagnostico(_leer_json(origen), origen)
+    return completar_enlace_a_medias(origen, ruta_archivo_de(estado_dir, cuerpo))
 
 
 # --------------------------------------------------------------------------

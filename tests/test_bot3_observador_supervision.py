@@ -51,10 +51,25 @@ def arbol_sintetico():
     """Topología VÁLIDA (§20.4.1): el daemon lidera su grupo, el wrapper queda
     fuera, y el trabajador hereda el grupo del daemon."""
     mio = P.identidad_de(os.getpid())
-    wrapper = dict(mio, pid=1001, pgid=1001)
-    daemon = dict(mio, pid=2002, pgid=2002)
-    trabajador = dict(mio, pid=3003, pgid=2002, generacion=1)
+    # PIDs COMPROBADAMENTE libres, no números fijos: con `2002` a mano, el
+    # gate dependía de que ese PID no existiera en la máquina, y el día que lo
+    # ocupó un proceso ajeno el barrido —correctamente— se negó a señalarlo y
+    # el test falló por la razón equivocada.
+    w, d, t = pids_libres(3)
+    wrapper = dict(mio, pid=w, pgid=w)
+    daemon = dict(mio, pid=d, pgid=d)
+    trabajador = dict(mio, pid=t, pgid=d, generacion=1)
     return wrapper, daemon, trabajador
+
+
+def pids_libres(n, desde=90000, hasta=99990):
+    libres = []
+    for pid in range(desde, hasta):
+        if not P.vivo(pid) and not P.grupo_vivo(pid):
+            libres.append(pid)
+            if len(libres) == n:
+                return libres
+    raise RuntimeError("no hay PIDs libres para el árbol sintético")
 
 
 def esperar_muerte(pid, plazo=5.0):

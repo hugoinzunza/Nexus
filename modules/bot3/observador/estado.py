@@ -17,6 +17,7 @@ Cubre §6-§9 y §13 del diseño rev.8:
 """
 from __future__ import annotations
 
+import errno
 import fcntl
 import hashlib
 import json
@@ -84,9 +85,14 @@ class Singleton:
         self._fh = os.fdopen(fd, "r+")
         try:
             fcntl.flock(self._fh.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except OSError:
+        except OSError as exc:
             self._fh.close()
             self._fh = None
+            # Solo `EAGAIN`/`EWOULDBLOCK` significa «lo tiene otro». Un `EIO`
+            # leído como «ya hay un observador» hacía salir `0` con el disco
+            # roto (§20.6.1: el lock ocupado es la ÚNICA salida limpia acá).
+            if exc.errno not in (errno.EAGAIN, errno.EWOULDBLOCK):
+                raise
             raise SingletonTomado(
                 f"otro observador ya tiene {self.ruta}: dos sobre el mismo "
                 f"estado producirían dos historias bajo una identidad")

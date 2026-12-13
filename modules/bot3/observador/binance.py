@@ -60,6 +60,11 @@ def eligibility_time(fetch) -> int:
     try:
         cuerpo = fetch(C.ENDPOINT_TIME, None)
     except Exception as exc:                       # noqa: BLE001
+        # Un FALLO CERRADO del transporte no es «sin reloj»: atraparlo acá lo
+        # convertía en un ciclo que no ingiere y sigue, o sea, en un reintento
+        # indefinido de algo que el observador tiene roto.
+        if getattr(exc, "falla_cerrado", False):
+            raise
         raise RelojIndisponible(f"no se pudo obtener serverTime: {exc}")
     # Cualquier respuesta que no sea un objeto —lista, cadena, número— es
     # indisponibilidad, no un `AttributeError` a mitad del ciclo.

@@ -241,3 +241,45 @@ def recolectar(pid: int, bloqueante: bool = True) -> int | None:
         if exc.errno == errno.ECHILD:
             return None
         raise
+
+
+# --------------------------------------------------------------------------
+# §20.4.1, nivel 2 — esperar al hijo SIN recolectarlo
+# --------------------------------------------------------------------------
+# `idtype_t` y opciones de `waitid` en Darwin (<sys/wait.h>). Python 3.9 no
+# expone `os.waitid` en macOS, así que se llama a la libc: este módulo ya
+# depende de ella para `sysctl` y `proc_pidpath`.
+_P_PID = 1
+_WEXITED = 0x00000004
+_WNOWAIT = 0x00000020
+
+
+def esperar_sin_recolectar(pid: int) -> None:
+    """Bloquea hasta que el hijo TERMINE, dejándolo zombi.
+
+    Es lo que hace seguro el `killpg` del wrapper: mientras el líder del grupo
+    siga sin recolectar, el kernel no puede reciclar ni su PID ni su PGID, así
+    que la señal solo puede alcanzar a lo que quedó de ESTE árbol. Recolectar
+    primero y señalar después abre justo la ventana en que el número de grupo
+    puede pasar a ser de otro.
+
+    Una señal al llamador interrumpe la espera (`EINTR`); se reintenta después
+    de que el intérprete corra su manejador — así el wrapper puede reenviar un
+    `SIGTERM` al daemon mientras lo espera."""
+    if hasattr(os, "waitid"):                           # pragma: no cover
+        while True:
+            try:
+                os.waitid(os.P_PID, int(pid), os.WEXITED | os.WNOWAIT)
+                return
+            except InterruptedError:
+                continue
+    info = ctypes.create_string_buffer(256)             # `siginfo_t` holgado
+    while True:
+        r = _lib.waitid(ctypes.c_int(_P_PID), ctypes.c_uint(int(pid)), info,
+                        ctypes.c_int(_WEXITED | _WNOWAIT))
+        if r == 0:
+            return
+        e = ctypes.get_errno()
+        if e == errno.EINTR:
+            continue
+        raise ConsultaFallida(f"waitid({pid}) falló con errno {e}")
