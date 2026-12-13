@@ -145,7 +145,16 @@ def test_g47quater_muerte_por_SENAL_clasifica_1_no_137(tmp_path, senal):
             signal.signal(senal, signal.SIG_DFL)
         os.kill(os.getpid(), senal)
         time.sleep(30)
-    assert wrapper_en_proceso(m, arrancar) == 0
+    if sys.platform == "darwin" and senal == signal.SIGSEGV:
+        # macOS genera un informe de cierre por cada SIGSEGV real. Simular
+        # solo su estado de waitpid, sin core. SIGKILL y SIGTERM siguen
+        # recorriendo el wrapper completo con procesos reales.
+        estado = int(senal)
+        assert os.WIFSIGNALED(estado) and os.WTERMSIG(estado) == senal
+        assert W.clasificar(m["estado"], m["identidad"], estado,
+                            antes=None, ahora=m["ahora"]) == 0
+    else:
+        assert wrapper_en_proceso(m, arrancar) == 0
     d = diag(m)
     assert d["motivo"] == G.MOTIVO_SENAL and d["codigo"] == 1
     assert d["senal"] == int(senal) and d["estado_crudo"] == -int(senal)
@@ -578,3 +587,53 @@ def test_g48bis_la_evidencia_de_silencio_sobrevive_a_un_SIGKILL(tmp_path):
     crudo = open(ruta_s, "rb").read()
     assert U.correr(m, fetch=U.fetch_prohibido)[0] == 1          # BLOQUEA
     assert open(ruta_s, "rb").read() == crudo
+
+
+# ============ 48octies: acreditación seguida de un arranque REAL ===========
+def test_g48octies_tras_ACREDITAR_el_wrapper_arranca_un_daemon_de_verdad(
+        tmp_path):
+    """El deadlock de rev.31: con la interrupción ya diagnosticada y
+    acreditada, el wrapper siguiente NO vuelve a diagnosticarla — lanza un
+    daemon, que corre ciclos."""
+    from modules.bot3.observador import acreditar as AR
+    m = U.activar(tmp_path)
+    proc = lanzar_driver(m)
+    try:
+        s = arbol_de(m)
+        assert s and esperar(lambda: ciclos(m) >= 1)
+        proc.kill()
+        proc.wait(timeout=10)
+    finally:
+        proc.kill()
+    # el siguiente barre y registra; el de después NO reinicia por su cuenta
+    assert wrapper_en_proceso(m, lambda: 0) == 0
+    d = diag(m)
+    assert d["motivo"] == G.MOTIVO_SUPERVISOR
+    hechos = ciclos(m)
+    proc = lanzar_driver(m)
+    assert proc.wait(timeout=30) == 0                    # bloqueado: 1 → 0
+    assert ciclos(m) == hechos and diag(m) == d
+    assert not os.path.exists(SUP.ruta_supervision(m["estado"]))
+
+    AR.acreditar(m["raiz"], d["checksum"], "hugo",
+                 "reinicio del host durante una actualización")
+    assert diag(m) is None
+
+    proc = lanzar_driver(m)
+    try:
+        s2 = arbol_de(m)
+        assert s2, proc.stderr.read().decode()
+        assert s2["daemon"]["pid"] != s["daemon"]["pid"]
+        assert esperar(lambda: ciclos(m) >= hechos + 2)  # corre de verdad
+        assert diag(m) is None                           # y no rediagnostica
+        proc.send_signal(signal.SIGTERM)
+        assert proc.wait(timeout=20) == 0
+    finally:
+        proc.kill()
+    assert muerto(s2["daemon"]["pid"]) and muerto(s2["trabajador"]["pid"])
+    assert not os.path.exists(SUP.ruta_supervision(m["estado"]))
+    # el registro del acto quedó, y la interrupción archivada con él
+    carpeta = sorted(os.listdir(os.path.join(m["estado"],
+                                             G.CARPETA_DIAGNOSTICOS)))
+    assert any(n.startswith("acreditacion.") for n in carpeta)
+    assert any(n.startswith("fallo_cerrado.") for n in carpeta)

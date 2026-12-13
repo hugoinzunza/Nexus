@@ -3,6 +3,7 @@
 No hay dobles del motor, del libro, de los almacenes ni del repositorio Git:
 lo único sustituido es la RED, que es lo único que un gate no puede tener.
 """
+import json
 import os
 import subprocess
 
@@ -182,3 +183,55 @@ def bytes_de(carpeta: str) -> dict:
 
 def almacenes_de(mundo) -> dict:
     return bytes_de(os.path.join(mundo["estado"], R.CARPETA_ALMACENES))
+
+
+# --------------------------------------------------------------------------
+# la herramienta de activación REAL (§20.0), sobre snapshots sintéticos
+# --------------------------------------------------------------------------
+G0 = GENESIS_H4                 # el ancla H4 del contrato: los snapshots parten acá
+
+
+def repo_con_snapshots(base, n15=400, mercados=MERCADOS, sobra_h4=2,
+                       recorte=None) -> tuple[str, str]:
+    """Repo Git limpio con código de Bot3 y los snapshots canónicos
+    VERSIONADOS: `runner.correr` valida sus bytes contra el commit (CF-28).
+
+    `sobra_h4` deja velas H4 que cierran DESPUÉS de la frontera, y `recorte`
+    —`{mercado: velas M15 de menos}`— hace que los snapshots terminen en
+    instantes distintos: las dos cosas que §16 dice que no son teóricas."""
+    raiz = os.path.join(str(base), "repo")
+    os.makedirs(os.path.join(raiz, "modules", "bot3", "observador"))
+    os.makedirs(os.path.join(raiz, "data"))
+    with open(os.path.join(raiz, "modules", "bot3", "observador", "x.py"),
+              "w") as fh:
+        fh.write("a = 1\n")
+    n4 = (n15 * DUR) // DUR4 + sobra_h4
+    for k, m in enumerate(sorted(mercados)):
+        mio = n15 - (recorte or {}).get(m, 0)
+        for tf, dur, n, paso in (("15m", DUR, mio, 0.1), ("4h", DUR4, n4, 1)):
+            with open(R.ruta_snapshot(raiz, m, tf), "w") as fh:
+                json.dump([vela(G0 + i * dur, 100.0 + 10 * k + i * paso)
+                           for i in range(n)], fh)
+    g = ["git", "-C", raiz]
+    fijo = dict(os.environ, GIT_AUTHOR_DATE="2026-01-01T00:00:00Z",
+                GIT_COMMITTER_DATE="2026-01-01T00:00:00Z")
+    subprocess.run(g + ["init", "-q", "-b", "main"], check=True)
+    subprocess.run(g + ["add", "-A"], check=True)
+    subprocess.run(g + ["-c", "user.email=t@t", "-c", "user.name=t",
+                        "-c", "commit.gpgsign=false", "commit", "-qm", "base"],
+                   check=True, env=fijo)
+    head = subprocess.run(g + ["rev-parse", "HEAD"], check=True,
+                          capture_output=True, text=True).stdout.strip()
+    return raiz, head
+
+
+def mundo_activado(base, raiz, repo, resultado) -> dict:
+    """El mismo `dict` que devuelve `activar`, sobre un estado que publicó la
+    herramienta de verdad."""
+    rutas = A.rutas(raiz)
+    acta = A.cargar(rutas["acta"])
+    return dict(rutas, acta_ruta=rutas["acta"], repo=repo,
+                head=resultado["commit"], acta=acta,
+                ahora=resultado["bootstrap_hasta"],
+                identidad=A.identidad(acta),
+                mercados=tuple(resultado["mercados"]), n15=None)
