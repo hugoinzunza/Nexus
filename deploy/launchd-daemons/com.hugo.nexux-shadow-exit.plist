@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>EnvironmentVariables</key>
+	<dict>
+		<key>HOME</key>
+		<string>/Users/hugh</string>
+		<key>PATH</key>
+		<string>/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+		<key>PYTHONUNBUFFERED</key>
+		<string>1</string>
+		<key>USER</key>
+		<string>hugh</string>
+	</dict>
+	<key>KeepAlive</key>
+	<true/>
+	<key>Label</key>
+	<string>com.hugo.nexux-shadow-exit</string>
+	<key>ProcessType</key>
+	<string>Background</string>
+	<key>ProgramArguments</key>
+	<array>
+		<string>/Users/hugh/crisol/nexux/.venv/bin/python</string>
+		<string>-m</string>
+		<string>research.hypothesis_lab.shadow_exit</string>
+		<string>--setups</string>
+		<string>/Users/hugh/crisol/nexux/data/hypothesis_lab/canonical/setups.json</string>
+		<string>--output</string>
+		<string>/Users/hugh/crisol/nexux/data/hypothesis_lab/shadow/protect_3r_runner_original.json</string>
+		<string>--watch</string>
+		<string>--interval</string>
+		<string>60</string>
+	</array>
+	<key>RunAtLoad</key>
+	<true/>
+	<key>StandardErrorPath</key>
+	<string>/Users/hugh/crisol/nexux/logs/shadow-exit.err.log</string>
+	<key>StandardOutPath</key>
+	<string>/Users/hugh/crisol/nexux/logs/shadow-exit.out.log</string>
+	<key>ThrottleInterval</key>
+	<integer>10</integer>
+	<key>UserName</key>
+	<string>hugh</string>
+	<key>WorkingDirectory</key>
+	<string>/Users/hugh/crisol/nexux</string>
+</dict>
+</plist>

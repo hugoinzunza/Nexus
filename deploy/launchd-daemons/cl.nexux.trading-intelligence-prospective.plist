@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>EnvironmentVariables</key>
+	<dict>
+		<key>HOME</key>
+		<string>/Users/hugh</string>
+		<key>PATH</key>
+		<string>/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+		<key>USER</key>
+		<string>hugh</string>
+	</dict>
+	<key>KeepAlive</key>
+	<true/>
+	<key>Label</key>
+	<string>cl.nexux.trading-intelligence-prospective</string>
+	<key>ProgramArguments</key>
+	<array>
+		<string>/Users/hugh/crisol/nexux-trading-intelligence-lab/.venv/bin/python</string>
+		<string>-m</string>
+		<string>nexux_til.prospective.collector</string>
+		<string>--source</string>
+		<string>/Users/hugh/crisol/nexux/data/hypothesis_lab/canonical/setups.json</string>
+		<string>--store</string>
+		<string>/Users/hugh/crisol/nexux-trading-intelligence-lab/datasets/prospective</string>
+		<string>--interval</string>
+		<string>15</string>
+	</array>
+	<key>RunAtLoad</key>
+	<true/>
+	<key>StandardErrorPath</key>
+	<string>/Users/hugh/crisol/nexux-trading-intelligence-lab/datasets/prospective/collector.error.log</string>
+	<key>StandardOutPath</key>
+	<string>/Users/hugh/crisol/nexux-trading-intelligence-lab/datasets/prospective/collector.log</string>
+	<key>ThrottleInterval</key>
+	<integer>10</integer>
+	<key>UserName</key>
+	<string>hugh</string>
+	<key>WorkingDirectory</key>
+	<string>/Users/hugh/crisol/nexux-trading-intelligence-lab</string>
+</dict>
+</plist>

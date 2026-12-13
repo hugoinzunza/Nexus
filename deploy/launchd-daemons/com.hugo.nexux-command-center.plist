@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>EnvironmentVariables</key>
+	<dict>
+		<key>HOME</key>
+		<string>/Users/hugh</string>
+		<key>NEXUX_COMMAND_CENTER_MEDIA</key>
+		<string>local</string>
+		<key>NEXUX_RESEARCH_RUNTIME_ROOT</key>
+		<string>/Users/hugh/crisol/nexux/data</string>
+		<key>PATH</key>
+		<string>/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+		<key>PORT</key>
+		<string>8812</string>
+		<key>PYTHONUNBUFFERED</key>
+		<string>1</string>
+		<key>USER</key>
+		<string>hugh</string>
+	</dict>
+	<key>KeepAlive</key>
+	<true/>
+	<key>Label</key>
+	<string>com.hugo.nexux-command-center</string>
+	<key>ProcessType</key>
+	<string>Background</string>
+	<key>ProgramArguments</key>
+	<array>
+		<string>/Users/hugh/crisol/nexux/.venv/bin/python</string>
+		<string>-m</string>
+		<string>uvicorn</string>
+		<string>core.app:app</string>
+		<string>--host</string>
+		<string>127.0.0.1</string>
+		<string>--port</string>
+		<string>8812</string>
+	</array>
+	<key>RunAtLoad</key>
+	<true/>
+	<key>StandardErrorPath</key>
+	<string>/Users/hugh/crisol/nexux/logs/command-center-local.err.log</string>
+	<key>StandardOutPath</key>
+	<string>/Users/hugh/crisol/nexux/logs/command-center-local.log</string>
+	<key>ThrottleInterval</key>
+	<integer>10</integer>
+	<key>UserName</key>
+	<string>hugh</string>
+	<key>WorkingDirectory</key>
+	<string>/Users/hugh/crisol/nexux-command-center</string>
+</dict>
+</plist>
