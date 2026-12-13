@@ -1,0 +1,77 @@
+{
+ "hypothesis_id": "HYP-EXIT-003-SHADOW",
+ "fuente": "/Users/hugh/crisol/nexux/data/hypothesis_lab/shadow/protect_3r_runner_original.json",
+ "fuente_sha256": "2b44603ef7c9a171f85c14a6dd6f237e42623e2855b27336b883aa0d8412ca61",
+ "leido_en_utc": "2026-12-13T14:30Z",
+ "decision": {
+  "automatic_promotion": false,
+  "discard_reasons": [
+   "terminal_cap_without_all_promotion_criteria"
+  ],
+  "metrics": {
+   "absolute_profit_factor_improvement": 0.07830803584917101,
+   "original_avg_net_r": 0.1775659844616392,
+   "original_max_drawdown_r": 135.05889869842568,
+   "original_profit_factor": 1.1774871051648674,
+   "paired_avg_net_r_delta": 0.042042347073550174,
+   "paired_delta_ci95": [
+    -0.05720854637487771,
+    0.12718021771852062
+   ],
+   "protected_avg_net_r": 0.21960833153518938,
+   "protected_max_drawdown_r": 101.05889869842565,
+   "protected_profit_factor": 1.2557951410140384,
+   "relative_max_drawdown_reduction": 0.2517420201679488,
+   "relative_profit_factor_improvement": 0.06650436807815964
+  },
+  "minimum_sample_ready": true,
+  "n_paired_closed": 850,
+  "n_reached_3r": 213,
+  "status": "discard",
+  "weeks_elapsed": 19.144998913690475
+ },
+ "decision_protocol": {
+  "confidence": {
+   "iterations": 5000,
+   "level": 0.95,
+   "method": "paired_calendar_week_block_bootstrap",
+   "promotion_requires_lower_bound_above_r": 0.0
+  },
+  "early_discard_after_minimum_sample_if_any": {
+   "avg_net_r_delta_at_or_below": -0.05,
+   "ci95_upper_bound_at_or_below_r": 0.0,
+   "relative_max_drawdown_increase": 0.1,
+   "relative_profit_factor_deterioration": 0.05
+  },
+  "maximum_calendar_weeks": 26,
+  "maximum_paired_closed_operations": 200,
+  "minimum_calendar_weeks": 12,
+  "minimum_operations_reaching_3r": 25,
+  "minimum_paired_closed_operations": 100,
+  "primary_effect": "paired_delta_avg_net_r",
+  "promotion_requires_all": {
+   "absolute_profit_factor_improvement": 0.1,
+   "maximum_avg_net_r_loss": 0.0,
+   "minimum_avg_net_r_delta": 0.0,
+   "relative_max_drawdown_reduction": 0.1,
+   "relative_profit_factor_improvement": 0.05
+  },
+  "rule_changes_after_start": "forbidden",
+  "subgroup_policy": "Pair and timeframe cuts are diagnostics only and cannot override the primary paired decision.",
+  "terminal_rule": "At 200 paired closes or 26 weeks, failure to satisfy every promotion criterion means discard for production."
+ },
+ "meta": {
+  "cohort_start_ms": 1785593248000,
+  "generated_at_ms": 1797172143343,
+  "hypothesis_id": "HYP-EXIT-003-SHADOW",
+  "n_eligible": 852,
+  "n_paired_closed": 850,
+  "n_reached_3r": 214,
+  "n_records": 852,
+  "notice": "Research only - No señal - No bot",
+  "paired_avg_net_r_delta": 0.042042347073550174,
+  "protocol_sha256": "138c49a8e5f82fb1ab65d2d246d8ce53642dbe4cd324850983b20c13ec6bcbc6",
+  "research_only": true,
+  "writes_to_bot_or_diario": 0
+ }
+}
