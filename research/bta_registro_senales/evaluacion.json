@@ -1,0 +1,140 @@
+{
+ "cajas": {
+  "penetracion": [
+   {
+    "avisos": [],
+    "estado": "pendiente",
+    "id": "KzYs9m",
+    "plan": {
+     "E": 45379.8,
+     "SL": 44816.6,
+     "TP": 46443.2,
+     "lado": "l",
+     "stop": 563.2,
+     "t1": 1797026400,
+     "t2": 1797063300,
+     "tp": 1063.4
+    },
+    "vista_ms": 1797200073603
+   },
+   {
+    "avisos": [],
+    "estado": "pendiente",
+    "id": "vmtinL",
+    "plan": {
+     "E": 44063.8,
+     "SL": 43521.5,
+     "TP": 44566.2,
+     "lado": "l",
+     "stop": 542.3,
+     "t1": 1797066000,
+     "t2": 1797087600,
+     "tp": 502.4
+    },
+    "vista_ms": 1797200073603
+   },
+   {
+    "avisos": [],
+    "estado": "pendiente",
+    "id": "5v7YRV",
+    "plan": {
+     "E": 42868.9,
+     "SL": 42354.1,
+     "TP": 43593.4,
+     "lado": "l",
+     "stop": 514.8,
+     "t1": 1797129000,
+     "t2": 1797174000,
+     "tp": 724.5
+    },
+    "vista_ms": 1797200073603
+   }
+  ],
+  "toque": [
+   {
+    "avisos": [],
+    "estado": "pendiente",
+    "id": "KzYs9m",
+    "plan": {
+     "E": 45379.8,
+     "SL": 44816.6,
+     "TP": 46443.2,
+     "lado": "l",
+     "stop": 563.2,
+     "t1": 1797026400,
+     "t2": 1797063300,
+     "tp": 1063.4
+    },
+    "vista_ms": 1797200073603
+   },
+   {
+    "avisos": [],
+    "estado": "pendiente",
+    "id": "vmtinL",
+    "plan": {
+     "E": 44063.8,
+     "SL": 43521.5,
+     "TP": 44566.2,
+     "lado": "l",
+     "stop": 542.3,
+     "t1": 1797066000,
+     "t2": 1797087600,
+     "tp": 502.4
+    },
+    "vista_ms": 1797200073603
+   },
+   {
+    "avisos": [],
+    "estado": "pendiente",
+    "id": "5v7YRV",
+    "plan": {
+     "E": 42868.9,
+     "SL": 42354.1,
+     "TP": 43593.4,
+     "lado": "l",
+     "stop": 514.8,
+     "t1": 1797129000,
+     "t2": 1797174000,
+     "tp": 724.5
+    },
+    "vista_ms": 1797200073603
+   }
+  ]
+ },
+ "cajas_por_clase": {
+  "antigua_sin_toque": 3,
+  "invalida": 3,
+  "pendiente": 3,
+  "tocada_antes": 51
+ },
+ "criterios": {
+  "caducidad_dias": 14,
+  "costo_ida_y_vuelta": 0.001,
+  "frescura_dias": 3,
+  "misma_vela": "SL antes que TP; en la vela del llenado solo cuenta el SL",
+  "penetracion_pb": 2,
+  "velas": "Binance USDⓈ-M BTCUSDT, 1 minuto"
+ },
+ "evaluado_hasta_ms": 1797200400000,
+ "fotos": 1,
+ "resumen": {
+  "penetracion": {
+   "R_bruto": 0,
+   "R_neto": 0,
+   "cajas": 3,
+   "cerradas": 0,
+   "por_estado": {
+    "pendiente": 3
+   }
+  },
+  "toque": {
+   "R_bruto": 0,
+   "R_neto": 0,
+   "cajas": 3,
+   "cerradas": 0,
+   "por_estado": {
+    "pendiente": 3
+   }
+  }
+ }
+}
