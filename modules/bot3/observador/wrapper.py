@@ -28,6 +28,7 @@ import sys
 import time
 import traceback
 
+from . import apagado as AP
 from . import acta as A
 from . import contrato as C
 from . import diagnostico as G
@@ -234,7 +235,10 @@ class _Senales:
 
     def _atender(self, numero, _marco) -> None:
         if os.getpid() != self.propio:
-            return                  # un hijo que todavía no instaló los suyos
+            # El daemon recién nacido, que todavía no instaló su apagado: la
+            # señal es SUYA y no se descarta. La recoge `Apagado.instalar()`.
+            AP.heredar(numero)
+            return
         self.pedida = numero
         self.reenviar()
 

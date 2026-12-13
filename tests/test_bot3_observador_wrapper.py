@@ -637,3 +637,90 @@ def test_g48octies_tras_ACREDITAR_el_wrapper_arranca_un_daemon_de_verdad(
                                              G.CARPETA_DIAGNOSTICOS)))
     assert any(n.startswith("acreditacion.") for n in carpeta)
     assert any(n.startswith("fallo_cerrado.") for n in carpeta)
+
+
+# ===== 48: una señal llegada ANTES de que el daemon instale su apagado =====
+def _daemon_que_avisa(marca):
+    """Lo PRIMERO que hace `servicio.correr`: instalar su apagado. Después
+    espera, como un daemon en su cadencia."""
+    from modules.bot3.observador.apagado import Apagado
+
+    def arrancar():
+        a = Apagado()
+        a.instalar()
+        fin = time.monotonic() + 8
+        while time.monotonic() < fin and not a.pedido():
+            time.sleep(0.005)
+        with open(marca, "w") as fh:
+            fh.write("visto" if a.pedido() else "PERDIDO")
+        return 0
+    return arrancar
+
+
+@pytest.mark.parametrize("cuando", ["antes_de_lanzar", "recien_lanzado"])
+def test_g48_un_SIGTERM_durante_el_handshake_NO_se_pierde(tmp_path,
+                                                          monkeypatch,
+                                                          cuando):
+    """El daemon nace con los manejadores del wrapper, y recién después
+    instala los suyos. Un `SIGTERM` reenviado en esa ventana caía en el
+    manejador heredado, que lo descartaba: el apagado se perdía entero y solo
+    lo terminaba el `SIGKILL` de launchd, que es una interrupción del
+    supervisor y exige acreditación humana."""
+    m = U.activar(tmp_path)
+    marca = str(tmp_path / "marca")
+    real = SUP.lanzar_daemon
+
+    def lanzar(*a, **k):
+        if cuando == "antes_de_lanzar":
+            os.kill(os.getpid(), signal.SIGTERM)
+            return real(*a, **k)
+        registro = real(*a, **k)
+        # el hijo todavía no corrió ni una línea propia
+        os.kill(os.getpid(), signal.SIGTERM)
+        return registro
+    pid = os.fork()
+    if pid == 0:
+        try:
+            SUP.lanzar_daemon = lanzar
+            os._exit(W.correr(m["raiz"], arrancar=_daemon_que_avisa(marca),
+                              reloj_ms=U.reloj_de(m)))
+        except BaseException:                           # noqa: BLE001
+            os._exit(99)
+    t = time.monotonic()
+    _, estado = os.waitpid(pid, 0)
+    assert os.WIFEXITED(estado) and os.WEXITSTATUS(estado) == 0
+    assert open(marca).read() == "visto"
+    assert time.monotonic() - t < 4                     # y sale AL INSTANTE
+    assert diag(m) is None
+    assert not os.path.exists(SUP.ruta_supervision(m["estado"]))
+
+
+def test_g48_la_señal_heredada_la_recoge_el_apagado_al_instalarse():
+    """En un proceso aparte: la marca es global del proceso."""
+    pid = os.fork()
+    if pid == 0:
+        try:
+            from modules.bot3.observador import apagado as AP
+            limpio = AP.Apagado()
+            limpio.instalar()
+            assert not limpio.pedido()                  # sin herencia, nada
+            AP.heredar(signal.SIGTERM)
+            a = AP.Apagado()
+            assert not a.pedido()                       # solo al INSTALAR
+            a.instalar()
+            assert a.pedido() and a.senal == signal.SIGTERM
+            with pytest.raises(AP.ApagadoSolicitado):
+                a.punto()
+            os._exit(0)
+        except BaseException:                           # noqa: BLE001
+            os._exit(1)
+    assert os.WEXITSTATUS(os.waitpid(pid, 0)[1]) == 0
+
+
+def test_g48_el_wrapper_NO_hereda_señales_de_si_mismo(tmp_path):
+    """El manejador distingue al hijo por PID: en el propio wrapper una señal
+    se reenvía, no se guarda para un apagado que el wrapper no tiene."""
+    from modules.bot3.observador import apagado as AP
+    s = W._Senales()
+    s._atender(signal.SIGTERM, None)
+    assert s.pedida == signal.SIGTERM and AP._HEREDADA is None

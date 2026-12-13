@@ -21,6 +21,19 @@ class ApagadoSolicitado(BaseException):
     """Se pidió terminar. Sale `0`: es un apagado ordenado, no un fallo."""
 
 
+# Una señal que llegó a ESTE proceso antes de que instalara su apagado. El
+# daemon nace por `fork` del wrapper y hereda sus manejadores; hasta que
+# `instalar()` los reemplaza, un `SIGTERM` reenviado cae en el heredado. Sin
+# esta marca se perdía entero: el wrapper reenvía UNA vez, así que el daemon
+# seguía corriendo hasta el `SIGKILL` de launchd.
+_HEREDADA: int | None = None
+
+
+def heredar(senal: int) -> None:
+    global _HEREDADA
+    _HEREDADA = senal
+
+
 class Apagado:
     def __init__(self):
         self._evento = threading.Event()
@@ -47,6 +60,10 @@ class Apagado:
     def instalar(self) -> None:
         for s in (signal.SIGTERM, signal.SIGINT):
             signal.signal(s, lambda numero, _marco: self.pedir(numero))
+        # DESPUÉS de instalar, nunca antes: una señal que llegue entre las dos
+        # cosas ya cae en el manejador nuevo, y una anterior quedó en la marca.
+        if _HEREDADA is not None:
+            self.pedir(_HEREDADA)
 
 
 NUNCA = Apagado()          # para llamadores que no cancelan (tests, clon frío)
