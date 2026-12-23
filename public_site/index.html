@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="es-CL">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Calculadoras de materiales y guías de construcción y remodelación para Chile."><link rel="canonical" href="https://nexux.cl/">
+<title>Nexux · Construye mejor</title>
+<link rel="icon" href="icon.svg"><link rel="stylesheet" href="ui.css">
+<script defer src="app.js"></script>
+</head>
+<body id="inicio">
+<header><div class="wrap bar">
+<a href="#inicio" class="brand"><img src="icon.svg" alt="">NEXUX</a>
+<nav id="nav"><a class="active" href="#inicio">Inicio</a><a href="#calculadoras">Calculadoras</a><a href="#guias">Guías</a><a href="#comparativas">Comparativas</a><a href="#academia">Academia</a></nav>
+<div class="actions"><a lang="en" class="lang" href="/remodeling/" aria-label="US remodeling guide in English">EN</a><button aria-label="Buscar" data-go="search"><i data-i="search"></i></button><button data-go="saved" aria-label="Guardados" class="saved"><i data-i="save"></i><span>Guardados</span><b id="count"></b></button><button aria-controls="nav" aria-expanded="false" id="menu" aria-label="Menú"><i data-i="menu"></i></button></div>
+</div></header>
+<main>
+<section class="hero">
+<div class="scene"><img src="img/casa.webp" alt="Casa contemporánea de madera y hormigón al pie de la cordillera"><button data-go="c0" aria-label="Calcular hormigón" class="pin top"><span>Hormigón</span></button><button data-go="c2" aria-label="Calcular piso interior" class="pin low"><span>Piso interior</span></button></div>
+<div class="wrap intro">
+<div class="eyebrow">Construcción y remodelación</div>
+<h1>Construye mejor.<br><em>Compra lo justo.</em></h1>
+<p>Calcula materiales, compara herramientas y aprende paso a paso para tu próxima obra.</p>
+<div class="ctas"><a class="btn primary" href="#calculadoras"><i data-i="calc"></i>Calcular materiales</a><a class="btn secondary" href="#guias">Explorar guías<i data-i="arrow"></i></a></div>
+</div></section>
+<section class="wrap section" id="calculadoras">
+<div class="title"><h2>Calculadoras de materiales</h2><button class="textlink" data-go="budget"><i data-i="list"></i>Mi presupuesto <i data-i="arrow"></i></button></div>
+<div class="grid" id="cards"></div>
+</section>
+<section class="wrap section" id="guias"><div class="title"><h2>Guías paso a paso</h2></div><div class="stories" id="guides"></div></section>
+<section class="wrap section" id="comparativas"><h2>Comparativas de herramientas</h2><div class="list" id="compare"></div></section>
+<section class="wrap section" id="academia"><div class="school"><div><div class="eyebrow">Academia Nexux</div><h2>Aprende a cubicar<br>desde un plano.</h2><p>Tres lecciones prácticas con ejercicios resueltos.</p></div><div class="list" id="lessons"></div></div></section>
+</main>
+<footer><div class="wrap"><a class="brand" href="#inicio"><img src="icon.svg" alt="">NEXUX</a><span>Chile · Precios en CLP · <a href="/remodeling/" lang="en">US remodeling guide</a></span><button data-go="about">Acerca de Nexux</button></div></footer>
+<dialog id="panel" aria-labelledby="heading"><div class="dialoginner"><div class="row"><div class="eyebrow" id="tag"></div><button aria-label="Cerrar" id="close"><i data-i="close"></i></button></div><div id="content"></div></div></dialog>
+</body></html>

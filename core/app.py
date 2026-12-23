@@ -36,7 +36,7 @@ from fastapi.staticfiles import StaticFiles
 
 from core.hub import ROOT, Hub, load_config, log
 from core import push
-from core import auth
+from core import auth, domains
 
 STATIC_DIR = os.path.join(ROOT, "static")
 
@@ -304,9 +304,18 @@ def auth_google(request: Request, next: str = "/inicio"):
     """Inicia el flujo OAuth con Google (lo que antes hacía /login directo)."""
     if not auth.enabled():
         return RedirectResponse(url="/", status_code=307)
-    cb = auth.redirect_uri(_base_url(request))
-    state = auth.sign_state({"next": next})
-    return RedirectResponse(url=auth.login_url(state, cb), status_code=307)
+    private = request.url.hostname == domains.TRADING
+    cb = domains.CALLBACK if private else auth.redirect_uri(_base_url(request))
+    import secrets
+    data = {"next": _safe_next(next)}
+    if private:
+        data["nonce"] = secrets.token_urlsafe(32)
+    state = auth.sign_state(data)
+    resp = RedirectResponse(url=auth.login_url(state, cb), status_code=307)
+    if private:
+        resp.set_cookie(domains.STATE_COOKIE, data["nonce"], max_age=600,
+                        httponly=True, secure=True, samesite="lax", path="/")
+    return resp
 
 
 @app.get("/auth/callback")
@@ -318,7 +327,10 @@ def auth_callback(request: Request, code: str = "", state: str = "", error: str 
     st = auth.read_state(state)
     if st is None:
         return RedirectResponse(url="/login?e=state", status_code=307)
-    cb = auth.redirect_uri(_base_url(request))
+    private = request.url.hostname == domains.TRADING
+    cb = domains.CALLBACK if private else auth.redirect_uri(_base_url(request))
+    if private and (not st.get("nonce") or st["nonce"] != request.cookies.get(domains.STATE_COOKIE)):
+        return RedirectResponse(url="/login?e=state", status_code=303)
     try:
         info = auth.exchange_code(code, cb)
     except Exception as exc:  # noqa: BLE001
@@ -329,6 +341,8 @@ def auth_callback(request: Request, code: str = "", state: str = "", error: str 
     user = auth.upsert_user(info)
     nxt = _safe_next(st.get("next"))   # solo rutas internas (anti open-redirect)
     resp = RedirectResponse(url=nxt, status_code=307)
+    if private:
+        resp.delete_cookie(domains.STATE_COOKIE, secure=True, path="/")
     resp.set_cookie(auth.COOKIE, auth.make_cookie(user), max_age=60 * 60 * 24 * 30,
                     httponly=True, secure=True, samesite="lax", path="/")
     return resp
@@ -438,6 +452,9 @@ _TOKEN_AUTH_POSTS = {
     ("journal", "vault-check"),
     ("acciones_chile", "ingest-telegram-events"),
 }
+
+
+app.add_middleware(domains.DomainBoundary, token_posts=_TOKEN_AUTH_POSTS)
 
 
 def _gate(slug: str, request: Request):
