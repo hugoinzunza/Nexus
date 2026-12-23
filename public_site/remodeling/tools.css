@@ -1,0 +1,7 @@
+.tools{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,188px),1fr));gap:12px;margin:24px 0 48px}
+.tools a{background:white;padding:20px;border:1px solid #d9ded7;border-radius:16px;display:grid;grid-template-columns:1fr auto;gap:14px;text-decoration:none;align-items:start;font:750 17px/1.22 Manrope,Arial;color:#16332e}
+.tools svg{width:40px;color:#be4316;grid-column:1/-1}
+.tools a:hover,.tools a:focus-visible{border-color:#bc4418;background:#fff7ed}
+.tools b{color:#be4316}
+#projects{scroll-margin-top:20px}
+@media(max-width:600px){.tools a{display:flex;align-items:center;padding:13px}.tools b{margin-left:auto}.tools svg{width:30px}}
