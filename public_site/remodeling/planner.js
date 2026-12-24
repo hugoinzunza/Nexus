@@ -8,6 +8,20 @@ const count = n => Math.ceil(Number(n.toPrecision(14)));
 const cents = n => Math.round(Number((n * 100).toPrecision(14)));
 const qty = n => n.toLocaleString('en-US', {maximumFractionDigits:2});
 const plans = {
+  solar(use,percent,yieldPerKW,watts,rate,battery,upgrades) {
+    const panels=count(use*percent*10/(yieldPerKW*watts));
+    const size=panels*watts/1000;
+    return [[qty(panels)+' panels · '+qty(size)+' kW DC · ~'+qty(size*yieldPerKW)+' kWh/yr',panels*watts*rate],
+      ['Battery',battery],['Site upgrades',upgrades]];
+  },
+  hvac(n,equipment,labor,feet,duct,controls,remove,test) {
+    return [['Equipment · '+n,equipment*n],['Labor',labor*n],['Ductwork',feet*duct],
+      ['Electrical & controls',controls],['Removal',remove*n],['Startup & testing',test]];
+  },
+  refacing(doors,door,fronts,front,hardware,area,veneer,hours,rate,finish) {
+    return [['Doors',doors*door],['Drawer fronts',fronts*front],['Hardware',(doors+fronts)*hardware],
+      ['Veneer',area*veneer],['Installation',hours*rate],['Trim & disposal',finish]];
+  },
   bathroom(l,w,wall,waste,floorRate,wallRate,fixtures,hrs,rate,plumbing) {
     const extra=1+waste/100;
     return [
@@ -54,6 +68,10 @@ function update(){
   total.textContent='—';
   if (!form.checkValidity()) {
     items.textContent='Check the highlighted fields. Use positive measurements, whole counts and percentages from 0 to 100.';
+    return;
+  }
+  if (project==='refacing' && !values[0] && !values[2]) {
+    items.textContent='Enter at least one door or drawer front.';
     return;
   }
   if (project==='window' && !values[0] && !values[3]) {

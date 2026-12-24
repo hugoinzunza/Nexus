@@ -1,0 +1,20 @@
+"""Additional project definitions for build_remodel.py."""
+extra_projects = [
+('solar','Solar Panel Installation',
+ 'Estimate solar panel count, array size and upfront cost using annual electricity use, local production and an installed price per watt.',
+ [('Annual electricity use (kWh)',10500,1),('Target annual offset (%)',90,0.01),('Annual yield (kWh per kW DC)',1350,1),('Panel rating (W DC)',400,1,1),('Installed price ($ per W DC)',2.8),('Battery package ($)',0),('Roof or electrical upgrades ($)',800)],
+ 'Multiply annual use by the target share, then divide by annual yield to get DC capacity. Round up to whole panels and apply the installed price to the resulting watts. For a local yield, divide a <a href="https://pvwatts.nlr.gov/">PVWatts</a> annual kWh estimate by its modeled kW DC. Production is illustrative and can exceed your target after rounding.',
+ 'Will this eliminate my utility bill?', 'Fixed charges, time of use and export rates can change your bill. Check a full year of bills and ask an installer to verify roof fit, shading and electrical capacity. This cash budget assumes no incentives, financing or savings.',
+ 'M4 34l6-22h28l6 22H4zM8 23h32M20 12l-3 22M28 12l3 22M24 34v7M14 41h20'),
+('hvac','HVAC Replacement',
+ 'Build an installed heating and cooling budget by separating equipment, labor, ductwork, electrical work and removal.',
+ [('Systems (count)',1,1,1),('Equipment per system ($)',4500),('Install labor per system ($)',2200),('Ductwork affected (linear ft)',20),('Duct rate ($ per ft)',35),('Electrical & controls ($)',450),('Removal per system ($)',250),('Startup & testing ($)',150)],
+ 'Each system includes equipment, installation and removal. Ductwork uses total affected length. Electrical work, testing and other costs apply once to the project. For a bundled quote, enter the package per system and set included lines to zero.',
+ 'Which size should I enter?', 'Count complete systems. Ask a qualified contractor for a load calculation and a matched equipment list before comparing capacities. This is a cost worksheet. See <a href="https://www.energystar.gov/saveathome/heating-cooling/hvac-quality-installation">ENERGY STAR installation guidance</a>.',
+ 'M5 6h38v36H5zM11 12h26M11 17h26M24 22a8 8 0 1 0 .01 0M24 22v16M16 30h16'),
+('refacing','Cabinet Refacing',
+ 'Count cabinet doors, drawer fronts and hardware, then add veneer, installation and finishing work to compare with a replacement bid.',
+ [('Doors (count)',16,0,1),('Price per door ($)',135),('Drawer fronts (count)',6,0,1),('Price per front ($)',80),('Hardware per front or door ($)',15),('Exposed surfaces (sq ft)',60),('Veneer ($ per sq ft)',8),('Installation hours',32),('Hourly rate ($)',65),('Trim & disposal ($)',250)],
+ 'Multiply door and drawer counts by their separate prices. Each piece gets one hardware allowance. Measure the face frames and exposed ends separately for veneer, then add labor hours times the hourly rate. Include finished panels only once.',
+ 'When should I compare full replacement?', 'Refacing assumes the boxes stay put. If the layout needs to change or boxes show damage, get a second scope for repairs or replacement. Compare both options with the same countertop, trim and disposal assumptions.',
+ 'M5 6h38v36H5zM5 16h38M24 16v26M19 26v5M29 26v5M19 11h10')]

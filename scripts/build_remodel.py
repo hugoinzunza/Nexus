@@ -2,6 +2,8 @@
 from pathlib import Path
 from html import escape
 import json
+from projects_us import extra_projects
+import library_us as library
 
 site = Path('public_site')
 base = 'https://nexux.cl'
@@ -38,6 +40,7 @@ projects = [
  'Add any extra area to the rectangular room. Multiply by the waste allowance, divide by box coverage and round up once. Installation and removal are charged on net area. Trim is measured in linear feet.',
  'How many boxes should I buy?', 'For an L-shaped room, divide the floor into two rectangles. Enter the second area as extra square feet. Combine rooms only when they use the same product. Confirm the layout allowance and include leveling or underlayment if needed.',
  'M5 7h38v34H5zM5 18h38M5 30h38M18 7v11M32 18v12M14 30v11M36 30v11')]
+projects.extend(extra_projects)
 common = [('Other costs incl. permits & tax ($)',0),('Contingency (%)',10)]
 slugs = [root+x[1].lower().replace(' ','-')+'-cost-calculator/' for x in projects]
 
@@ -59,6 +62,7 @@ def links(exclude=None):
         f'<a href="{url}">{icon(item[-1])}<span>{item[1]}</span><b aria-hidden="true">↗</b></a>'
         for item,url in zip(projects,slugs) if url!=exclude)+'</nav>'
 
+extra_urls = library.build(site,base,head,projects,slugs,icon)
 for i, (item,url) in enumerate(zip(projects,slugs),1):
     key,name,desc,fields,method,question,advice,d=item
     title=name+' Cost Calculator'
@@ -76,9 +80,9 @@ for i, (item,url) in enumerate(zip(projects,slugs),1):
     (folder/'index.html').write_text(f"""<!doctype html>
 <html lang="en-US"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 {head(url,title+' (USD) | Nexux',desc)}
-<link rel="stylesheet" href="../planner.css"><script src="../planner.js" defer></script>
+<link rel="stylesheet" href="../planner.css">{library.meter}<script src="../planner.js" defer></script>
 <script type="application/ld+json">{json.dumps(crumbs)}</script></head>
-<body><header><a href="/" class="brand"><img src="/icon.svg" alt="">NEXUX</a><a href="/remodeling/">← All calculators</a></header>
+<body><header><a href="/" class="brand"><img src="/icon.svg" alt="">NEXUX</a>{library.nav}</header>
 <main><div class="eyeline">U.S. REMODELING &nbsp; / &nbsp; 0{i}</div>
 <h1>{title}</h1><p class="lead">{desc}</p>
 <div class="layout"><section><h2>Project details</h2>
@@ -89,20 +93,23 @@ for i, (item,url) in enumerate(zip(projects,slugs),1):
 <noscript>Turn on JavaScript to calculate this estimate.</noscript>
 <button id="print">Print or save PDF</button></aside></div>
 <section class="guide"><h2>How the estimate works</h2><p>{method} Other costs are added before contingency. The reserve is a percentage of the subtotal.</p>
-<h2>{question}</h2><p>{advice}</p></section><h2>Plan another project</h2>{links(url)}</main>
-<footer>Independent planning tool · Example costs are illustrative. Only the items you enter are included. Your inputs stay in this browser.</footer></body></html>""")
-(site/'sitemap.xml').write_text('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'+''.join(f'  <url><loc>{base}{url}</loc></url>\n' for url in ['/',root]+slugs)+'</urlset>\n')
+<h2>{question}</h2><p>{advice}</p></section>{library.related(key)}<h2>Plan another project</h2>{links(url)}</main>
+<footer>Independent planning tool · Example costs are illustrative. Only the items you enter are included. Your inputs stay in this browser.{library.notice}</footer></body></html>""")
+(site/'sitemap.xml').write_text('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'+''.join(f'  <url><loc>{base}{url}</loc></url>\n' for url in ['/',root]+slugs+extra_urls)+'</urlset>\n')
 (site/'robots.txt').write_text('User-agent: *\nAllow: /\nDisallow: /auth/\nDisallow: /api/\nDisallow: /m/\nDisallow: /admin\nDisallow: /login\nSitemap: https://nexux.cl/sitemap.xml\n')
 hub=site/'remodeling/index.html'
 s=hub.read_text()
-s=s[:s.index('<title>')]+head(root,'Home Remodeling Cost Calculators for U.S. Projects | Nexux','Estimate bathroom, kitchen, roof, window and flooring costs with free calculators in USD. Enter local quotes and print an itemized budget.')+s[s.index('<link rel="stylesheet"'):]
+s=s[:s.index('<title>')]+head(root,'Home Remodeling Cost Calculators for U.S. Projects | Nexux','Explore eight US remodeling calculators, practical cost guides and independent estimate reviews. Compare local quotes and print a project budget.')+s[s.index('<link rel="stylesheet"'):]
 s=s.replace('<html lang="en">','<html lang="en-US">').replace('Plan your floor before you buy tile.','What will your remodel cost?').replace('Measure your bathroom, allow for cuts and work out how many full boxes to order. Bring the numbers to your installer for a clearer quote.','Start with a project, enter local prices and print an itemized budget to compare contractor quotes.').replace('href="#estimate">Estimate my materials','href="#projects">Choose a calculator')
 start='<!-- project list -->'
 if start in s:s=s.split(start)[0]+s.split('<!-- end list -->')[1]
-s=s.replace('<section id="estimate">',start+'<div id="projects"><h2>Project cost calculators</h2>'+links()+'</div><!-- end list --><section id="estimate">')
+s=s.replace('<section id="estimate">',start+library.nav+library.meter+library.notice+'<div id="projects"><h2>Project cost calculators</h2>'+links()+'</div><!-- end list --><section id="estimate">')
 if 'tools.css' not in s:s=s.replace('<style>','<link rel="stylesheet" href="tools.css"><style>')
+s=s.replace('This site does not offer contractor referrals or collect quote requests.', 'We offer optional document reviews. Only the service request form asks for an email address.').replace('About this project ↘','Services ↗').replace('href="#about">Services','href="/remodeling/services/">Services')
 hub.write_text(s)
 home=site/'index.html'
 s=home.read_text()
-s=s[:s.index('<title>')]+head('/','Calculadoras de materiales para construcción y remodelación | Nexux','Calcula materiales y arma tu presupuesto en pesos chilenos. Explora guías de obra y cinco calculadoras en inglés para remodelar en Estados Unidos.','es-CL')+'\n<meta name="google-site-verification" content="8KNiOcDQXtDjtYOmtE9Y9FxRPvezKMYF_O9DPGLDvRw">\n'+s[s.index('<link rel="stylesheet"'):]
+s=s[:s.index('<title>')]+head('/','Calculadoras de materiales para construcción y remodelación | Nexux','Calcula materiales y arma tu presupuesto en pesos chilenos. Explora guías de obra y ocho calculadoras en inglés para remodelar en Estados Unidos.','es-CL')+'\n<meta name="google-site-verification" content="8KNiOcDQXtDjtYOmtE9Y9FxRPvezKMYF_O9DPGLDvRw">\n'+s[s.index('<link rel="stylesheet"'):]
+if library.meter not in s:
+    s=s.replace('</body>',library.meter+'</body>').replace('</footer>','<p class="wrap">Contamos visitas y uso de calculadoras sin cookies de analítica ni datos de tus cálculos.</p></footer>')
 home.write_text(s.replace('US remodeling guide</a>','US remodeling calculators</a>'))

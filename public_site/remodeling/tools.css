@@ -5,3 +5,31 @@
 .tools b{color:#be4316}
 #projects{scroll-margin-top:20px}
 @media(max-width:600px){.tools a{display:flex;align-items:center;padding:13px}.tools b{margin-left:auto}.tools svg{width:30px}}
+.nxbar,.nxmore{display:flex;gap:12px 22px;flex-wrap:wrap;align-items:center;font:700 15px/1.45 DM,Arial,sans-serif}
+.nxbar a,.nxmore a{color:#164237;text-underline-offset:4px}
+.nxbar a:last-child,.nxmore a:last-child{color:#a43b18}
+.nxmore{padding:24px 0;border-top:1px solid #d9ded7;margin-bottom:24px;flex-direction:column;align-items:start}
+.nxgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:16px;margin:34px 0}
+.nxgrid a,.reading{background:white;border:1px solid #d6e0da;padding:clamp(20px,3vw,38px);border-radius:18px}
+.nxgrid a{display:flex;flex-direction:column;gap:16px;text-decoration:none}
+.nxgrid b,blockquote{font:800 22px/1.27 Manrope,Arial;letter-spacing:-.03em}
+.nxgrid small,.nxgrid svg{color:#aa411a;font-weight:700}
+.nxgrid svg,aside svg{width:48px}
+.nxgrid u{margin-top:auto;text-underline-offset:4px}
+.nxgrid a:hover,.nxgrid a:focus-visible{border-color:#aa411a;background:#fff7ed}
+.nxgo{display:block;background:#ffca9c;color:#113c36;padding:13px 18px;border-radius:10px;font-weight:bold;text-decoration:none}
+.reading{line-height:1.75;min-width:0}.reading h2:not(:first-child){margin-top:32px}
+blockquote{margin:26px 0 0;padding:20px;background:#f8f7f1;border-left:4px solid #aa411a}
+blockquote div{margin-bottom:10px}
+#inquiry{grid-template-columns:minmax(0,1fr)}
+#inquiry select{font:inherit;padding:12px 8px;margin-top:6px;border:1px solid #bdcbc6;border-radius:8px;background:white;color:inherit}
+#inquiry button{background:#113c36;color:white;margin:0}
+#inquiry input:invalid:not(:focus){border:1px solid #bdcbc6;background:white}
+.nxnotice{font-size:13px;max-width:70ch}
+@media(max-width:680px){header:has(.nxbar){flex-wrap:wrap}.nxbar{font-size:14px;gap:10px}.nxbar a{padding:6px 0}}
+@media print{.nxbar,.nxmore,.nxnotice{display:none}}
+@media(min-width:960px){#projects .tools{grid-template-columns:repeat(4,minmax(0,1fr))}}
+#projects .tools a{transition:border-color .18s,background .18s}
+#projects .tools{margin-bottom:32px}
+.nxbar+.nxnotice{margin-bottom:28px}
+@media print{.nxnotice{display:none!important}}

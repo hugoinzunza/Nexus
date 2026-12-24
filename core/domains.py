@@ -10,7 +10,7 @@ from starlette.responses import JSONResponse, RedirectResponse, Response
 from starlette.staticfiles import StaticFiles
 from starlette.datastructures import MutableHeaders
 
-from core import auth
+from core import auth, public_metrics
 
 PUBLIC = {"nexux.cl", "www.nexux.cl"}
 TRADING = "trading.nexux.cl"
@@ -58,6 +58,8 @@ class DomainBoundary:
         if req.method == "POST" and path in self.ingest:
             # Existing collectors validate their own tokens inside the modules.
             return await self.app(scope, receive, private_send)
+        if host in PUBLIC and req.method == "POST" and path in {"/request-review", "/activity"}:
+            return await respond(await public_metrics.receive_post(Request(scope, receive)))
         if host in PUBLIC and read:
             if path == "/auth/callback":
                 # Keep Google's registered redirect URI. Exchange the one-time
@@ -97,4 +99,8 @@ class DomainBoundary:
                 return await respond(JSONResponse({"error": "private"}, 401))
             dest = "/inicio" if path == "/" else path + ("?" + req.url.query if req.url.query else "")
             return await respond(RedirectResponse("/login?" + urlencode({"next": dest}), 303))
+        if path == "/nexux-metrics":
+            if not auth.is_admin(user) or req.method != 'GET':
+                return await respond(Response(status_code=403))
+            return await respond(await run_in_threadpool(public_metrics.dashboard))
         return await self.app(scope, receive, private_send)

@@ -12,7 +12,7 @@ def test_public_discovery():
     xml = c.get("/sitemap.xml")
     assert xml.status_code == 200
     urls = [item.text for item in ElementTree.fromstring(xml.content).iterfind(".//{*}loc")]
-    assert len(set(urls)) == len(urls) == 7
+    assert len(set(urls)) == len(urls) == 32
     assert set(urls[:2]) == {site + "/", site + "/remodeling/"}
     titles, descriptions = set(), set()
     hub = c.get("/remodeling/").text
@@ -24,9 +24,10 @@ def test_public_discovery():
         assert 'noindex' not in page.text
         titles.add(re.search(r"<title>(.+?)</title>", page.text)[1])
         descriptions.add(re.search(r'name="description" content="([^"]+)"', page.text)[1])
-        if url in urls[2:]:
+        assert "events.js" in page.text
+        if url in urls[2:10]:
             assert url.endswith("-cost-calculator/")
             assert f'href="{url[len(site):]}"' in hub
             assert "BreadcrumbList" in page.text and "planner.js" in page.text
-    assert len(titles) == len(descriptions) == 7
+    assert len(titles) == len(descriptions) == 32
     assert "google-site-verification" in c.get("/").text
